@@ -140,8 +140,12 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
       if (response.statusCode == 200 || response.statusCode == 201) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       }
-      return null;
-    } catch (_) {
+      throw Exception(
+        'Backend menolak pesanan (HTTP ${response.statusCode}): ${response.body}',
+      );
+    } catch (e) {
+      // ignore: avoid_print
+      print('[KedaiKopiRepository] createKedaiOrder error: $e');
       return null;
     }
   }
@@ -150,15 +154,13 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
   Future<bool> confirmKedaiOrderPayment(String orderCode) async {
     try {
       final token = UserSession.instance.token;
-      final response = await http
-          .patch(
-            Uri.parse(ApiConfig.kedaiOrderPayUrl(orderCode)),
-            headers: {
-              if (token != null && token.isNotEmpty)
-                'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await http.patch(
+        Uri.parse(ApiConfig.kedaiOrderPayUrl(orderCode)),
+        headers: {
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 10));
       return response.statusCode == 200;
     } catch (_) {
       return false;

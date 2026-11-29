@@ -4,8 +4,16 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiConfig {
   /// Base URL backend Express.js
-  /// Menggunakan 10.0.2.2 untuk Android Emulator, dan localhost untuk Web/Desktop/iOS
+  /// Jika BACKEND_URL diisi pada mobile-app-rbr/.env, nilai itu dipakai.
+  /// Contoh HP fisik: http://192.168.1.10:5000/api
   static String get baseUrl {
+    try {
+      final configured = dotenv.env['BACKEND_URL']?.trim();
+      if (configured != null && configured.isNotEmpty) {
+        return configured.replaceFirst(RegExp(r'/$'), '');
+      }
+    } catch (_) {}
+
     if (kIsWeb) {
       return 'http://localhost:5000/api';
     } else {
@@ -38,8 +46,10 @@ class ApiConfig {
   static String get loginUrl => '$baseUrl/auth/login';
   static String get googleLoginUrl => '$baseUrl/auth/google-login';
   static String get forgotPasswordUrl => '$baseUrl/auth/forgot-password';
-  static String get verifyResetAccountUrl => '$baseUrl/auth/verify-reset-account';
-  static String get resetPasswordDirectUrl => '$baseUrl/auth/reset-password-direct';
+  static String get verifyResetAccountUrl =>
+      '$baseUrl/auth/verify-reset-account';
+  static String get resetPasswordDirectUrl =>
+      '$baseUrl/auth/reset-password-direct';
   static String get aiChatUrl => '$baseUrl/ai/chat';
   static String get paymentChargeUrl => '$baseUrl/payment/charge';
   static String get paymentNotificationUrl => '$baseUrl/payment/notification';
@@ -52,7 +62,10 @@ class ApiConfig {
       '$baseUrl/kedai/orders/$orderCode/pay';
 
   static String get notificationsUrl => '$baseUrl/notifications';
-  static String get notificationsReadAllUrl => '$baseUrl/notifications/read-all';
-  static String notificationReadUrl(dynamic id) => '$baseUrl/notifications/$id/read';
-  static String get notificationsSimulateUrl => '$baseUrl/notifications/simulate';
+  static String get notificationsReadAllUrl =>
+      '$baseUrl/notifications/read-all';
+  static String notificationReadUrl(dynamic id) =>
+      '$baseUrl/notifications/$id/read';
+  static String get notificationsSimulateUrl =>
+      '$baseUrl/notifications/simulate';
 }
