@@ -144,17 +144,28 @@ class BookingPaymentRepositoryImpl implements BookingPaymentRepository {
   Future<bool> confirmKedaiOrderPayment(String orderCode) async {
     try {
       final token = UserSession.instance.token;
-      final response = await http
-          .patch(
-            Uri.parse(ApiConfig.kedaiOrderPayUrl(orderCode)),
-            headers: {
-              if (token != null && token.isNotEmpty)
-                'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(const Duration(seconds: 10));
-      return response.statusCode == 200;
-    } catch (_) {
+      final response = await http.patch(
+        Uri.parse(ApiConfig.kedaiOrderPayUrl(orderCode)),
+        headers: {
+          if (token != null && token.isNotEmpty)
+            'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 10));
+      final body = response.body.isNotEmpty ? jsonDecode(response.body) : null;
+      final success = response.statusCode == 200 &&
+          body is Map<String, dynamic> &&
+          body['success'] == true;
+      if (!success) {
+        // ignore: avoid_print
+        print(
+          '[BookingPaymentRepository] confirm payment failed '
+          '(HTTP ${response.statusCode}): ${response.body}',
+        );
+      }
+      return success;
+    } catch (e) {
+      // ignore: avoid_print
+      print('[BookingPaymentRepository] confirm payment error: $e');
       return false;
     }
   }
