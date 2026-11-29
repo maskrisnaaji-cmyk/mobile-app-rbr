@@ -156,8 +156,11 @@ class _BookDetailViewState extends State<BookDetailView> {
     final emailController = TextEditingController(text: UserSession.instance.email);
     final phoneController = TextEditingController();
     final identityController = TextEditingController();
+    final institutionController = TextEditingController();
     final notesController = TextEditingController();
+    DateTime borrowDate = DateTime.now();
     int selectedDurationDays = 7;
+    DateTime dueDate = DateTime.now().add(const Duration(days: 7));
     bool agreeTerms = false;
     bool isSubmitting = false;
 
@@ -167,7 +170,6 @@ class _BookDetailViewState extends State<BookDetailView> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (modalContext, setModalState) {
-          final dueDate = DateTime.now().add(Duration(days: selectedDurationDays));
           return Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(modalContext).size.height * 0.90,
@@ -341,18 +343,6 @@ class _BookDetailViewState extends State<BookDetailView> {
                           ),
                           const SizedBox(height: 12),
 
-                          // Nomor Identitas
-                          _buildFormField(
-                            controller: identityController,
-                            label: 'Nomor Identitas (NIK / KTA / NIM) *',
-                            hint: 'Contoh: 3271xxxxxxxxxxxx atau KTA-1029',
-                            icon: Icons.badge_outlined,
-                            validator: (val) => (val == null || val.trim().isEmpty)
-                                ? 'Nomor identitas wajib diisi'
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-
                           // Nomor WhatsApp / HP
                           _buildFormField(
                             controller: phoneController,
@@ -369,6 +359,30 @@ class _BookDetailViewState extends State<BookDetailView> {
                               }
                               return null;
                             },
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Instansi / Alamat Peminjam
+                          _buildFormField(
+                            controller: institutionController,
+                            label: 'Instansi / Alamat Domisili *',
+                            hint: 'Contoh: Mahasiswa FIB UI / Jl. Kaliurang Km 5',
+                            icon: Icons.business_outlined,
+                            validator: (val) => (val == null || val.trim().isEmpty)
+                                ? 'Instansi / alamat peminjam wajib diisi'
+                                : null,
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Nomor Identitas
+                          _buildFormField(
+                            controller: identityController,
+                            label: 'Nomor Identitas (NIK / KTA / NIM) *',
+                            hint: 'Contoh: 3271xxxxxxxxxxxx atau KTA-1029',
+                            icon: Icons.badge_outlined,
+                            validator: (val) => (val == null || val.trim().isEmpty)
+                                ? 'Nomor identitas wajib diisi'
+                                : null,
                           ),
                           const SizedBox(height: 12),
 
@@ -391,37 +405,173 @@ class _BookDetailViewState extends State<BookDetailView> {
                           ),
                           const SizedBox(height: 18),
 
-                          // Section: Durasi Peminjaman
+                          // Section: Tanggal Pinjam & Tanggal Kembali
                           Text(
-                            'Durasi Peminjaman',
+                            'Periode Peminjaman',
                             style: GoogleFonts.lora(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
                               color: AppColors.darkText,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              // Tanggal Pinjam Picker
+                              Expanded(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(10),
+                                  onTap: () async {
+                                    final picked = await showDatePicker(
+                                      context: modalContext,
+                                      initialDate: borrowDate,
+                                      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                                      lastDate: DateTime.now().add(const Duration(days: 90)),
+                                    );
+                                    if (picked != null) {
+                                      setModalState(() {
+                                        borrowDate = picked;
+                                        if (dueDate.isBefore(borrowDate)) {
+                                          dueDate = borrowDate.add(Duration(days: selectedDurationDays));
+                                        }
+                                      });
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: const Color(0xFFE2DCD2)),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Tanggal Pinjam *',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.greyText,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.calendar_today_rounded, size: 14, color: AppColors.maroon),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                '${borrowDate.day}/${borrowDate.month}/${borrowDate.year}',
+                                                style: GoogleFonts.plusJakartaSans(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: AppColors.darkText,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+
+                              // Tanggal Kembali Picker
+                              Expanded(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(10),
+                                  onTap: () async {
+                                    final picked = await showDatePicker(
+                                      context: modalContext,
+                                      initialDate: dueDate.isBefore(borrowDate) ? borrowDate : dueDate,
+                                      firstDate: borrowDate,
+                                      lastDate: borrowDate.add(const Duration(days: 60)),
+                                    );
+                                    if (picked != null) {
+                                      setModalState(() {
+                                        dueDate = picked;
+                                        selectedDurationDays = dueDate.difference(borrowDate).inDays.clamp(1, 30);
+                                      });
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: const Color(0xFFE2DCD2)),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Tanggal Kembali *',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.greyText,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.event_available_rounded, size: 14, color: AppColors.maroon),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                '${dueDate.day}/${dueDate.month}/${dueDate.year}',
+                                                style: GoogleFonts.plusJakartaSans(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: AppColors.darkText,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Quick duration chips
                           Row(
                             children: [
                               _buildDurationChip(
                                 label: '3 Hari',
                                 days: 3,
                                 selectedDays: selectedDurationDays,
-                                onSelected: () => setModalState(() => selectedDurationDays = 3),
+                                onSelected: () => setModalState(() {
+                                  selectedDurationDays = 3;
+                                  dueDate = borrowDate.add(const Duration(days: 3));
+                                }),
                               ),
                               const SizedBox(width: 8),
                               _buildDurationChip(
                                 label: '7 Hari (Standar)',
                                 days: 7,
                                 selectedDays: selectedDurationDays,
-                                onSelected: () => setModalState(() => selectedDurationDays = 7),
+                                onSelected: () => setModalState(() {
+                                  selectedDurationDays = 7;
+                                  dueDate = borrowDate.add(const Duration(days: 7));
+                                }),
                               ),
                               const SizedBox(width: 8),
                               _buildDurationChip(
                                 label: '14 Hari (Riset)',
                                 days: 14,
                                 selectedDays: selectedDurationDays,
-                                onSelected: () => setModalState(() => selectedDurationDays = 14),
+                                onSelected: () => setModalState(() {
+                                  selectedDurationDays = 14;
+                                  dueDate = borrowDate.add(const Duration(days: 14));
+                                }),
                               ),
                             ],
                           ),
@@ -435,11 +585,11 @@ class _BookDetailViewState extends State<BookDetailView> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.event_available_rounded, size: 18, color: AppColors.maroon),
+                                const Icon(Icons.info_outline_rounded, size: 18, color: AppColors.maroon),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Estimasi Pengembalian: ${_formatIndonesianDate(dueDate)}',
+                                    'Batas Pengembalian: ${_formatIndonesianDate(dueDate)}',
                                     style: GoogleFonts.plusJakartaSans(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -497,6 +647,20 @@ class _BookDetailViewState extends State<BookDetailView> {
                                       if (!formKey.currentState!.validate()) {
                                         return;
                                       }
+                                      if (dueDate.isBefore(borrowDate)) {
+                                        ScaffoldMessenger.of(modalContext).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Tanggal kembali tidak boleh sebelum tanggal pinjam.',
+                                              style: GoogleFonts.plusJakartaSans(fontSize: 12),
+                                            ),
+                                            backgroundColor: Colors.red.shade700,
+                                            behavior: SnackBarBehavior.floating,
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       if (!agreeTerms) {
                                         ScaffoldMessenger.of(modalContext).showSnackBar(
                                           SnackBar(
@@ -513,14 +677,20 @@ class _BookDetailViewState extends State<BookDetailView> {
                                       }
 
                                       setModalState(() => isSubmitting = true);
+                                      final instansi = institutionController.text.trim();
+                                      final rawNotes = notesController.text.trim();
+                                      final combinedNotes = 'Instansi/Alamat: $instansi${rawNotes.isNotEmpty ? ' | Catatan: $rawNotes' : ''}';
+
                                       final success = await _pustakaViewModel.requestLoan(
                                         book: book,
-                                        durationDays: selectedDurationDays,
+                                        customBorrowDate: borrowDate,
+                                        customDueDate: dueDate,
+                                        durationDays: dueDate.difference(borrowDate).inDays.clamp(1, 60),
                                         memberName: nameController.text.trim(),
                                         memberEmail: emailController.text.trim(),
                                         memberPhone: phoneController.text.trim(),
                                         identityNumber: identityController.text.trim(),
-                                        notes: notesController.text.trim(),
+                                        notes: combinedNotes,
                                         token: UserSession.instance.token,
                                       );
                                       setModalState(() => isSubmitting = false);
@@ -852,9 +1022,9 @@ class _BookDetailViewState extends State<BookDetailView> {
   }
 
   Future<void> _showFacsimilePreview() async {
-    String? digitalUrl = book.digitalUrl?.trim();
+    String? digitalUrl = book.effectiveEfaksimiliUrl.isNotEmpty ? book.effectiveEfaksimiliUrl : null;
 
-    // Jika digitalUrl belum terisi pada instance lokal, sinkronisasi dari backend buku
+    // Jika belum terisi pada instance lokal, sinkronisasi detail dari API backend
     if (digitalUrl == null || digitalUrl.isEmpty) {
       if (book.id.isNotEmpty) {
         try {
@@ -864,14 +1034,23 @@ class _BookDetailViewState extends State<BookDetailView> {
           if (res.statusCode == 200) {
             final data = jsonDecode(res.body);
             if (data is Map<String, dynamic>) {
-              final fetched = (data['digital_url'] ?? data['digitalUrl'])?.toString().trim();
+              final raw = data['efaksimili_url'] ?? data['efaksimiliUrl'] ?? data['digital_url'] ?? data['digitalUrl'];
+              final fetched = Book.resolveEfaksimiliUrl(raw);
               if (fetched != null && fetched.isNotEmpty) {
                 digitalUrl = fetched;
+                if (mounted) {
+                  setState(() {
+                    _currentBook = _currentBook.copyWith(
+                      efaksimiliUrl: fetched,
+                      digitalUrl: fetched,
+                    );
+                  });
+                }
               }
             }
           }
         } catch (e) {
-          debugPrint('[BookDetail] Cek digitalUrl backend notice: $e');
+          debugPrint('[BookDetail] Cek efaksimili_url backend notice: $e');
         }
       }
     }
@@ -879,7 +1058,7 @@ class _BookDetailViewState extends State<BookDetailView> {
     if (!mounted) return;
 
     if (digitalUrl != null && digitalUrl.isNotEmpty) {
-      // Tampilkan pilihan mode tampilan: In-App E-Faksimili Viewer atau Browser / PDF Eksternal
+      // Tampilkan bottom sheet pratinjau lengkap dengan tautan dan tombol aksi buka PDF
       showModalBottomSheet(
         context: context,
         backgroundColor: Colors.white,
@@ -912,7 +1091,7 @@ class _BookDetailViewState extends State<BookDetailView> {
                         color: const Color(0xFFFBC02D).withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.auto_stories, color: Color(0xFF3E2723), size: 24),
+                      child: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFF8B2B1B), size: 24),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -920,7 +1099,7 @@ class _BookDetailViewState extends State<BookDetailView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Pratinjau E-Faksimili Digital',
+                            'Dokumen PDF E-Faksimili',
                             style: GoogleFonts.lora(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -941,53 +1120,52 @@ class _BookDetailViewState extends State<BookDetailView> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: Color(0xFFE2DCD2)),
+                const SizedBox(height: 14),
+                // Wadah Tautan URL Dokumen
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFAF7F2),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE2DCD2)),
                   ),
-                  leading: const Icon(Icons.chrome_reader_mode_rounded, color: AppColors.maroon, size: 26),
-                  title: Text(
-                    'Buka di In-App E-Faksimili Viewer',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.darkText),
-                  ),
-                  subtitle: Text(
-                    'Baca dokumen PDF/E-Faksimili langsung di dalam aplikasi',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.greyText),
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.maroon),
-                  onTap: () {
-                    Navigator.pop(modalCtx);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => FacsimileWebViewView(
-                          title: book.title,
-                          url: digitalUrl!,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.link_rounded, size: 16, color: AppColors.maroon),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          digitalUrl!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            color: AppColors.maroonDark,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                    );
-                  },
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 16),
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: Color(0xFFE2DCD2)),
+                    side: const BorderSide(color: Color(0xFF8B2B1B), width: 1.5),
                   ),
-                  leading: const Icon(Icons.open_in_browser_rounded, color: Color(0xFFB45309), size: 26),
+                  tileColor: const Color(0xFF8B2B1B).withValues(alpha: 0.04),
+                  leading: const Icon(Icons.open_in_new_rounded, color: Color(0xFF8B2B1B), size: 26),
                   title: Text(
-                    'Buka di Browser / PDF Eksternal',
+                    'Buka Dokumen PDF (Aplikasi Eksternal / Browser)',
                     style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.darkText),
                   ),
                   subtitle: Text(
-                    'Buka tautan file naskah pada browser atau aplikasi pembaca PDF eksternal',
+                    'Buka dan baca dokumen PDF langsung via aplikasi pembaca atau browser',
                     style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.greyText),
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.maroon),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF8B2B1B)),
                   onTap: () async {
                     Navigator.pop(modalCtx);
                     final uri = Uri.parse(digitalUrl!);
@@ -1009,33 +1187,71 @@ class _BookDetailViewState extends State<BookDetailView> {
                   },
                 ),
                 const SizedBox(height: 10),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: Color(0xFFE2DCD2)),
+                  ),
+                  leading: const Icon(Icons.chrome_reader_mode_rounded, color: Color(0xFFB45309), size: 26),
+                  title: Text(
+                    'Buka di In-App E-Faksimili Viewer',
+                    style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.darkText),
+                  ),
+                  subtitle: Text(
+                    'Baca dokumen PDF/E-Faksimili langsung di dalam layar aplikasi',
+                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.greyText),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.maroon),
+                  onTap: () {
+                    Navigator.pop(modalCtx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => FacsimileWebViewView(
+                          title: book.title,
+                          url: digitalUrl!,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
               ],
             ),
           ),
         ),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
+      showDialog(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
             children: [
-              const Icon(Icons.info_outline, color: Colors.white, size: 18),
+              const Icon(Icons.info_outline_rounded, color: AppColors.maroon, size: 24),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Versi digital e-faksimili belum tersedia untuk buku ini.',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  'E-Faksimili Belum Tersedia',
+                  style: GoogleFonts.lora(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.darkText),
                 ),
               ),
             ],
           ),
-          backgroundColor: AppColors.maroon,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          duration: const Duration(seconds: 3),
+          content: Text(
+            'Dokumen digital PDF E-Faksimili belum diunggah oleh admin untuk buku "${book.title}".',
+            style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.greyText, height: 1.4),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(
+                'Mengerti',
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: AppColors.maroon),
+              ),
+            ),
+          ],
         ),
       );
     }

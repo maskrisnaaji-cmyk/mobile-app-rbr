@@ -3,8 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/core/widgets/user_avatar_widget.dart';
+import 'package:mobile_app/features/pustaka/models/book_model.dart';
 import 'package:mobile_app/features/pustaka/models/favorite_model.dart';
 import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
+import 'package:mobile_app/features/pustaka/views/book_detail_view.dart';
 
 class KoleksiFavoritScreen extends StatefulWidget {
   final PustakaViewModel? viewModel;
@@ -18,7 +20,7 @@ class KoleksiFavoritScreen extends StatefulWidget {
 class _KoleksiFavoritScreenState extends State<KoleksiFavoritScreen> {
   late final PustakaViewModel _viewModel;
   int _selectedFilter = 0;
-  final List<String> _filters = ['Semua (14)', 'Naskah Drama', 'Manuskrip & Arsip', 'Prosa Budaya'];
+  final List<String> _filters = ['Semua', 'Naskah Drama', 'Manuskrip & Arsip', 'Prosa Budaya'];
   bool _isSearchOpen = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -169,7 +171,7 @@ class _KoleksiFavoritScreenState extends State<KoleksiFavoritScreen> {
                               ),
                             ),
                             child: Text(
-                              _filters[index],
+                              index == 0 ? 'Semua (${favorites.length})' : _filters[index],
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
@@ -218,7 +220,6 @@ class _KoleksiFavoritScreenState extends State<KoleksiFavoritScreen> {
   Widget _buildFavoriteItem(FavoriteBook item) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
@@ -231,89 +232,158 @@ class _KoleksiFavoritScreenState extends State<KoleksiFavoritScreen> {
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 48,
-            height: 64,
-            decoration: BoxDecoration(
-              color: AppColors.maroon.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(item.icon, color: AppColors.maroon, size: 26),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            Book targetBook;
+            try {
+              targetBook = _viewModel.allBooks.firstWhere(
+                (b) =>
+                    b.title.toLowerCase().trim() == item.title.toLowerCase().trim() ||
+                    (item.bookId != null && b.id == item.bookId),
+              );
+            } catch (_) {
+              targetBook = Book(
+                id: item.bookId ?? '',
+                title: item.title,
+                author: item.author,
+                coverImage: item.coverImage ?? '',
+                status: 'TERSEDIA',
+                shelfLocation: item.shelf,
+                category: item.category,
+                year: item.year,
+                pageCount: '150',
+                language: 'IDN',
+                condition: 'Baik',
+                synopsis: item.desc,
+                rating: item.rating,
+                reviewCount: 50,
+              );
+            }
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => BookDetailView(book: targetBook),
+              ),
+            ).then((_) => _viewModel.fetchFavorites());
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.goldLight.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        item.shelf,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.maroon,
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        const Icon(Icons.star_rounded, color: Color(0xFFEAB308), size: 14),
-                        const SizedBox(width: 2),
-                        Text(
-                          '${item.rating}',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkText,
+                Container(
+                  width: 48,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.maroon.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(item.icon, color: AppColors.maroon, size: 26),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.goldLight.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              item.shelf,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.maroon,
+                              ),
+                            ),
                           ),
+                          Row(
+                            children: [
+                              const Icon(Icons.star_rounded, color: Color(0xFFEAB308), size: 14),
+                              const SizedBox(width: 2),
+                              Text(
+                                '${item.rating}',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.darkText,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                onTap: () async {
+                                  await _viewModel.toggleFavorite(Book(
+                                    id: item.bookId ?? '',
+                                    title: item.title,
+                                    author: item.author,
+                                    coverImage: item.coverImage ?? '',
+                                    status: 'TERSEDIA',
+                                    shelfLocation: item.shelf,
+                                    category: item.category,
+                                    year: item.year,
+                                    pageCount: '150',
+                                    language: 'IDN',
+                                    condition: 'Baik',
+                                    synopsis: item.desc,
+                                    rating: item.rating,
+                                    reviewCount: 50,
+                                  ));
+                                },
+                                child: const Icon(
+                                  Icons.bookmark_remove_rounded,
+                                  color: AppColors.maroon,
+                                  size: 18,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.title,
+                        style: GoogleFonts.lora(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.darkText,
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  item.title,
-                  style: GoogleFonts.lora(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.darkText,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${item.author} (${item.year})',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    color: AppColors.greyText,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  item.desc,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
-                    color: AppColors.darkText.withValues(alpha: 0.8),
-                    height: 1.35,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${item.author} (${item.year})',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          color: AppColors.greyText,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.desc,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          color: AppColors.darkText.withValues(alpha: 0.8),
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'package:mobile_app/core/config/api_config.dart';
+
 class Book {
   final String id;
   final String title;
@@ -14,6 +16,7 @@ class Book {
   final double rating;
   final int reviewCount;
   final String? digitalUrl;
+  final String? efaksimiliUrl;
 
   Book({
     required this.id,
@@ -31,7 +34,13 @@ class Book {
     required this.rating,
     required this.reviewCount,
     this.digitalUrl,
+    this.efaksimiliUrl,
   });
+
+  String get effectiveEfaksimiliUrl =>
+      (efaksimiliUrl != null && efaksimiliUrl!.trim().isNotEmpty)
+          ? efaksimiliUrl!.trim()
+          : (digitalUrl?.trim() ?? '');
 
   String get image => coverImage;
   String get imageUrl => coverImage;
@@ -62,6 +71,7 @@ class Book {
     double? rating,
     int? reviewCount,
     String? digitalUrl,
+    String? efaksimiliUrl,
   }) {
     return Book(
       id: id ?? this.id,
@@ -79,7 +89,22 @@ class Book {
       rating: rating ?? this.rating,
       reviewCount: reviewCount ?? this.reviewCount,
       digitalUrl: digitalUrl ?? this.digitalUrl,
+      efaksimiliUrl: efaksimiliUrl ?? this.efaksimiliUrl,
     );
+  }
+
+  /// Helper untuk memastikan URL/path dokumen E-Faksimili terpetakan dengan benar (Absolute URL atau Relative path)
+  static String? resolveEfaksimiliUrl(dynamic rawUrl) {
+    if (rawUrl == null) return null;
+    final str = rawUrl.toString().trim();
+    if (str.isEmpty || str == '-' || str == 'null') return null;
+
+    if (str.startsWith('http://') || str.startsWith('https://')) {
+      return str;
+    }
+
+    final clean = str.startsWith('/') ? str : '/$str';
+    return '${ApiConfig.serverOrigin}$clean';
   }
 
   /// Helper untuk memastikan URL/path cover buku terpetakan dengan benar (Vercel Blob / Cloud URL / Local Asset)
@@ -135,6 +160,12 @@ class Book {
         rawStatus.toLowerCase().contains('tersedia');
     final parsedStatus = isAvail ? 'TERSEDIA' : 'DIPINJAM';
 
+    final rawEfaksimili = json['efaksimili_url'] ??
+        json['efaksimiliUrl'] ??
+        json['digital_url'] ??
+        json['digitalUrl'];
+    final parsedEfaksimili = resolveEfaksimiliUrl(rawEfaksimili);
+
     return Book(
       id: (json['code'] ?? json['book_code'] ?? json['id'])?.toString() ?? '',
       title: title,
@@ -163,9 +194,8 @@ class Book {
           : (json['review_count'] != null
               ? (int.tryParse(json['review_count'].toString()) ?? 50)
               : 50),
-      digitalUrl: (json['digital_url'] ?? json['digitalUrl'])?.toString().trim().isNotEmpty == true
-          ? (json['digital_url'] ?? json['digitalUrl']).toString().trim()
-          : null,
+      digitalUrl: parsedEfaksimili,
+      efaksimiliUrl: parsedEfaksimili,
     );
   }
 
@@ -186,7 +216,6 @@ class Book {
               'Naskah "Dokumen Jibril" merupakan salah satu karya monumental W.S. Rendra yang merekam dialektika batin kemanusiaan, kritik sosial yang tajam, serta pergolakan spiritual di era 70-an. Dengan gaya puitik yang kuat dan metafora yang berani, Rendra menghadirkan perenungan mendalam mengenai keadilan, integritas moral, dan suara nurani rakyat. Dokumen ini menjadi rujukan vital bagi telaah sastra perlawanan dan estetika panggung Bengkel Teater di Yogyakarta.',
           rating: 4.9,
           reviewCount: 128,
-          digitalUrl: 'https://archive.org/details/dokumen-jibril',
         ),
         Book(
           id: '2',

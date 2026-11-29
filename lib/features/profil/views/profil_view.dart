@@ -7,6 +7,7 @@ import 'package:mobile_app/features/home/views/main_screen.dart';
 import 'package:mobile_app/features/pustaka/views/peminjaman_buku_screen.dart';
 import 'package:mobile_app/features/pustaka/views/koleksi_favorit_screen.dart';
 import 'package:mobile_app/features/pustaka/views/ulasan_diskusi_screen.dart';
+import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
 import 'package:mobile_app/features/profil/views/pengaturan_akun_screen.dart';
 import 'package:mobile_app/features/profil/views/pusat_bantuan_screen.dart';
 import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
@@ -35,6 +36,7 @@ class _ProfilViewState extends State<ProfilView> {
   void initState() {
     super.initState();
     _viewModel = widget.viewModel ?? ProfilViewModel();
+    PustakaViewModel.instance.fetchFavorites();
   }
 
   Future<void> _pickProfilePhoto() async {
@@ -378,7 +380,6 @@ class _ProfilViewState extends State<ProfilView> {
     final profile = _viewModel.profile;
     final borrowedCount = profile?.borrowedBooksCount.toString() ?? '12';
     final agendasCount = profile?.culturalAgendasCount.toString() ?? '8';
-    final favoritesCount = profile?.favoriteCollectionsCount.toString() ?? '14';
     final memberId = profile?.memberId ?? 'RBR-2024-8842';
 
     return Container(
@@ -555,15 +556,23 @@ class _ProfilViewState extends State<ProfilView> {
                 const SizedBox(height: 16),
                 const Divider(height: 1, color: Color(0xFFEFEAE2)),
                 const SizedBox(height: 14),
-                Row(
-                  children: [
-                    ProfilStatItem(count: borrowedCount, label: 'Buku Pinjam'),
-                    _buildVerticalDivider(),
-                    ProfilStatItem(count: agendasCount, label: 'Agenda Budaya'),
-                    _buildVerticalDivider(),
-                    ProfilStatItem(
-                        count: favoritesCount, label: 'Koleksi Suka'),
-                  ],
+                ListenableBuilder(
+                  listenable: PustakaViewModel.instance,
+                  builder: (_, __) {
+                    final favList = PustakaViewModel.instance.favorites;
+                    final dynamicFavCount = favList.isNotEmpty
+                        ? favList.length.toString()
+                        : (profile?.favoriteCollectionsCount.toString() ?? '0');
+                    return Row(
+                      children: [
+                        ProfilStatItem(count: borrowedCount, label: 'Buku Pinjam'),
+                        _buildVerticalDivider(),
+                        ProfilStatItem(count: agendasCount, label: 'Agenda Budaya'),
+                        _buildVerticalDivider(),
+                        ProfilStatItem(count: dynamicFavCount, label: 'Koleksi Suka'),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 SizedBox(

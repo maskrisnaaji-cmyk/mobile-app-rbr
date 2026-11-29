@@ -26,6 +26,20 @@ class ApiConfig {
     }
   }
 
+  /// Server origin tanpa suffix /api (misal: http://localhost:5000)
+  static String get serverOrigin => baseUrl.replaceAll(RegExp(r'/api/?$'), '');
+
+  /// Resolves relative path (misal /uploads/...) menjadi URL lengkap
+  static String resolveUrl(String? path) {
+    if (path == null || path.trim().isEmpty) return '';
+    final trimmed = path.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    final clean = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    return '$serverOrigin$clean';
+  }
+
   /// Google OAuth Client ID dibaca secara dinamis dari file .env (dotenv.env['GOOGLE_CLIENT_ID'])
   static String get googleClientId {
     try {

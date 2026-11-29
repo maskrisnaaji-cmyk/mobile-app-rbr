@@ -190,11 +190,12 @@ class PustakaViewModel extends ChangeNotifier {
     String? identityNumber,
     String? notes,
     DateTime? customBorrowDate,
+    DateTime? customDueDate,
     int durationDays = 7,
   }) async {
     try {
       final today = customBorrowDate ?? DateTime.now();
-      final dueDate = today.add(Duration(days: durationDays));
+      final dueDate = customDueDate ?? today.add(Duration(days: durationDays));
       String dateOnly(DateTime value) =>
           '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 

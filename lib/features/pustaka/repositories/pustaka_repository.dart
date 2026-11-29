@@ -245,21 +245,19 @@ class PustakaRepositoryImpl implements PustakaRepository {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_prefFavoritesKey);
-      List<FavoriteBook> saved = [];
-      if (raw != null && raw.isNotEmpty) {
+      if (raw != null) {
         final decoded = jsonDecode(raw);
         if (decoded is List) {
-          saved = decoded.map((e) => FavoriteBook.fromJson(e as Map<String, dynamic>)).toList();
+          return decoded
+              .map((e) => FavoriteBook.fromJson(e as Map<String, dynamic>))
+              .toList();
         }
       }
-      // Gabungkan demo favorites jika belum ada dalam list tersimpan
-      final Set<String> existingTitles = saved.map((b) => b.title.toLowerCase().trim()).toSet();
-      for (final demo in FavoriteBook.demoFavorites) {
-        if (!existingTitles.contains(demo.title.toLowerCase().trim())) {
-          saved.add(demo);
-        }
-      }
-      return saved;
+      // Inisialisasi awal dengan demoFavorites jika belum pernah disimpan
+      final initial = List<FavoriteBook>.from(FavoriteBook.demoFavorites);
+      final encoded = jsonEncode(initial.map((e) => e.toJson()).toList());
+      await prefs.setString(_prefFavoritesKey, encoded);
+      return initial;
     } catch (_) {
       return FavoriteBook.demoFavorites;
     }
