@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/features/pustaka/models/book_model.dart';
 import 'package:mobile_app/core/theme/colors.dart';
+import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/features/pustaka/views/facsimile_webview_view.dart';
 import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
@@ -1259,22 +1260,11 @@ class _BookDetailViewState extends State<BookDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF9F6F0), // Latar cream lembut
-      body: Center(
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 480), // Menjaga proporsi Mobile
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
+    return MobileFrame(
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: Column(
+          children: [
               // 1. Header Navigation Bar (Di dalam mobile frame 480px)
               _buildHeaderNavigation(),
 
@@ -1328,7 +1318,6 @@ class _BookDetailViewState extends State<BookDetailView> {
                 ),
               ),
             ],
-          ),
         ),
       ),
     );

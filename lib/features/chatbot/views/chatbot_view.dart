@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/theme/colors.dart';
+import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/features/chatbot/viewmodels/chatbot_viewmodel.dart';
 import 'package:mobile_app/features/chatbot/widgets/chat_bubble_widget.dart';
 
@@ -80,15 +81,17 @@ class _ChatbotViewState extends State<ChatbotView>
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
-        return Scaffold(
-          backgroundColor: const Color(0xFFF4EFE8),
-          appBar: _buildAppBar(),
-          body: Column(
-            children: [
-              Expanded(child: _buildMessageList()),
-              if (_viewModel.isLoading) _buildTypingIndicator(),
-              _buildInputBar(),
-            ],
+        return MobileFrame(
+          child: Scaffold(
+            backgroundColor: const Color(0xFFF4EFE8),
+            appBar: _buildAppBar(),
+            body: Column(
+              children: [
+                Expanded(child: _buildMessageList()),
+                if (_viewModel.isLoading) _buildTypingIndicator(),
+                _buildInputBar(),
+              ],
+            ),
           ),
         );
       },
