@@ -981,18 +981,16 @@ class _PesananMejaViewState extends State<PesananMejaView> {
               couponCode: _selectedCoupon?.code,
               userId: UserSession.instance.userId,
             );
-            if (chargeResult == null) {
-              chargeResult = await _viewModel.submitOrderTransaction(
-                orderId: cleanOrder,
-                grossAmount: total,
-                customerName: 'Pelanggan $table',
-                paymentType: isQris ? 'qris' : 'bank_transfer',
-                bank: isQris ? '' : _viewModel.selectedBank,
-                items: items,
-                couponCode: _selectedCoupon?.code,
-                userId: UserSession.instance.userId,
-              );
-            }
+            chargeResult ??= await _viewModel.submitOrderTransaction(
+              orderId: cleanOrder,
+              grossAmount: total,
+              customerName: 'Pelanggan $table',
+              paymentType: isQris ? 'qris' : 'bank_transfer',
+              bank: isQris ? '' : _viewModel.selectedBank,
+              items: items,
+              couponCode: _selectedCoupon?.code,
+              userId: UserSession.instance.userId,
+            );
             if (!mounted) return;
             Navigator.pop(context); // Tutup loading dialog
 

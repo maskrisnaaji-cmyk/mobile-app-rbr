@@ -130,19 +130,26 @@ class _MidtransSnapPaymentViewState extends State<MidtransSnapPaymentView>
     return true;
   }
 
+  Future<void> _handleCloseAndPop() async {
+    await _handleClose();
+    if (!mounted) return;
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: _handleClose,
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleCloseAndPop();
+      },
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Pembayaran Midtrans'),
           leading: IconButton(
             icon: const Icon(Icons.close),
-            onPressed: () async {
-              await _handleClose();
-              if (mounted) Navigator.pop(context);
-            },
+            onPressed: _handleCloseAndPop,
           ),
         ),
         body: WebViewWidget(controller: _controller),

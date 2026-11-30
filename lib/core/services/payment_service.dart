@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/user_session.dart';
@@ -69,8 +70,7 @@ class PaymentService {
       }
       return null;
     } catch (e) {
-      // ignore: avoid_print
-      print('[PaymentService] createCharge error: $e');
+      debugPrint('[PaymentService] createCharge error: $e');
       return null;
     }
   }
@@ -116,7 +116,7 @@ class PaymentService {
         return data is Map<String, dynamic> ? data : decoded;
       }
     } catch (e) {
-      print('[PaymentService] createSnapTransaction error: $e');
+      debugPrint('[PaymentService] createSnapTransaction error: $e');
     }
     return null;
   }
@@ -136,8 +136,7 @@ class PaymentService {
       }
       return null;
     } catch (e) {
-      // ignore: avoid_print
-      print('[PaymentService] checkPaymentStatus error: $e');
+      debugPrint('[PaymentService] checkPaymentStatus error: $e');
       return null;
     }
   }
@@ -155,7 +154,7 @@ class PaymentService {
         return decoded;
       }
     } catch (e) {
-      print('[PaymentService] checkKedaiOrderStatus error: $e');
+      debugPrint('[PaymentService] checkKedaiOrderStatus error: $e');
     }
     return null;
   }
@@ -187,7 +186,7 @@ class PaymentService {
       return response.statusCode == 200;
     } catch (e) {
       // ignore: avoid_print
-      print('[PaymentService] simulateSettlement error: $e');
+      debugPrint('[PaymentService] simulateSettlement error: $e');
       return false;
     }
   }
