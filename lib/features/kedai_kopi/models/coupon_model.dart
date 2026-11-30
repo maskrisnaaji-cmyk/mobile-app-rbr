@@ -120,8 +120,13 @@ class CultureCoupon {
 
   /// Mengambil seluruh kupon aktif dari backend
   static Future<List<CultureCoupon>> fetchAll({String? orderType}) async {
+    final uri = Uri.parse(ApiConfig.couponsUrl).replace(
+      queryParameters: orderType == null
+          ? null
+          : {'category': orderType.toLowerCase() == 'ticket' ? 'AGENDA' : orderType.toUpperCase()},
+    );
     final response = await http
-        .get(Uri.parse(ApiConfig.couponsUrl))
+        .get(uri)
         .timeout(const Duration(seconds: 8));
 
     if (response.statusCode == 200) {
