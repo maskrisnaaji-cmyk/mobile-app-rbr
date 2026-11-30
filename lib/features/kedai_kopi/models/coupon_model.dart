@@ -11,6 +11,7 @@ class CultureCoupon {
   final String discountType; // 'percent' atau 'fixed'
   final int discountValue;
   final String targetMember; // 'all' atau 'verified'
+  final String applicableTo; // 'all', 'kedai', atau 'agenda'
 
   const CultureCoupon({
     required this.id,
@@ -21,11 +22,20 @@ class CultureCoupon {
     this.discountType = 'percent',
     this.discountValue = 0,
     this.targetMember = 'all',
+    this.applicableTo = 'all',
   });
 
   bool get isVerifiedOnly =>
       targetMember.toLowerCase() == 'verified' ||
       targetMember.toLowerCase() == 'terverifikasi';
+
+  bool isApplicableTo(String orderType) {
+    final scope = applicableTo.toLowerCase();
+    final normalized = orderType.toLowerCase() == 'ticket'
+        ? 'agenda'
+        : orderType.toLowerCase();
+    return scope == 'all' || scope.isEmpty || scope == normalized;
+  }
 
   bool get isPercent =>
       discountType.toLowerCase() == 'percent' ||
@@ -74,6 +84,9 @@ class CultureCoupon {
 
     final targetMember =
         (json['target_member'] ?? json['target'] ?? 'all').toString();
+    final applicableTo = (json['applicable_to'] ?? json['order_type'] ?? 'all')
+        .toString()
+        .toLowerCase();
 
     return CultureCoupon(
       id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
@@ -84,6 +97,7 @@ class CultureCoupon {
       discountType: type,
       discountValue: value,
       targetMember: targetMember,
+      applicableTo: applicableTo,
     );
   }
 
@@ -105,7 +119,7 @@ class CultureCoupon {
   }
 
   /// Mengambil seluruh kupon aktif dari backend
-  static Future<List<CultureCoupon>> fetchAll() async {
+  static Future<List<CultureCoupon>> fetchAll({String? orderType}) async {
     final response = await http
         .get(Uri.parse(ApiConfig.couponsUrl))
         .timeout(const Duration(seconds: 8));
@@ -115,6 +129,8 @@ class CultureCoupon {
       return data
           .map((item) => CultureCoupon.fromJson(item as Map<String, dynamic>))
           .where((coupon) => coupon.status.toLowerCase() == 'aktif')
+          .where(
+              (coupon) => orderType == null || coupon.isApplicableTo(orderType))
           .toList();
     }
     return [];

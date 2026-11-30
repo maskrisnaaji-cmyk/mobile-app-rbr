@@ -83,7 +83,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
 
   Future<void> _loadCoupons() async {
     try {
-      final fetched = await CultureCoupon.fetchAll();
+      final fetched = await CultureCoupon.fetchAll(orderType: 'agenda');
       if (mounted) setState(() => _coupons = fetched);
     } catch (_) {}
   }
@@ -144,8 +144,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
               ],
             ),
             body: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0, vertical: 12.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -300,8 +300,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
           width: double.infinity,
           height: 170,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) =>
-              Container(color: _paymentTerracotta));
+          errorBuilder: (_, __, ___) => Container(color: _paymentTerracotta));
     }
 
     return ClipRRect(
@@ -312,8 +311,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
               height: 170,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => fallback())
-          : Image.asset(
-              image.startsWith('/') ? image.substring(1) : image,
+          : Image.asset(image.startsWith('/') ? image.substring(1) : image,
               width: double.infinity,
               height: 170,
               fit: BoxFit.cover,
@@ -360,8 +358,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                 ],
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: _viewModel.isSoldOut
                       ? const Color(0xFFDC2626).withValues(alpha: 0.1)
@@ -383,7 +380,6 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
             ],
           ),
           const SizedBox(height: 12),
-
           if (_viewModel.isLoadingPresale)
             const Center(
               child: Padding(
@@ -478,7 +474,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                       color: AppColors.maroon,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.check, size: 12, color: Colors.white),
+                    child:
+                        const Icon(Icons.check, size: 12, color: Colors.white),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -553,7 +550,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                     value: tier.progressPercent,
                     minHeight: 5,
                     backgroundColor: AppColors.border,
-                    valueColor: const AlwaysStoppedAnimation<Color>(AppColors.maroon),
+                    valueColor:
+                        const AlwaysStoppedAnimation<Color>(AppColors.maroon),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -594,7 +592,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                       color: AppColors.maroon,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.check, size: 12, color: Colors.white),
+                    child:
+                        const Icon(Icons.check, size: 12, color: Colors.white),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -688,7 +687,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                     : 'Maksimal $maxQty tiket (sesuai kuota aktif)',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 10,
-                  color: isSoldOut ? const Color(0xFFDC2626) : AppColors.textMuted,
+                  color:
+                      isSoldOut ? const Color(0xFFDC2626) : AppColors.textMuted,
                   fontWeight: isSoldOut ? FontWeight.w600 : FontWeight.normal,
                 ),
               ),
@@ -720,13 +720,14 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: isSoldOut ? AppColors.textMuted : AppColors.textMain,
+                      color:
+                          isSoldOut ? AppColors.textMuted : AppColors.textMain,
                     ),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.add,
-                      size: 16, color: AppColors.maroon),
+                  icon:
+                      const Icon(Icons.add, size: 16, color: AppColors.maroon),
                   onPressed: (!isSoldOut && _viewModel.ticketQuantity < maxQty)
                       ? _viewModel.incrementQuantity
                       : null,
@@ -802,8 +803,9 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
             icon: Icons.phone_android_rounded,
             hint: 'Contoh: 081234567890',
             keyboardType: TextInputType.phone,
-            validator: (v) =>
-                v == null || v.trim().length < 8 ? 'Nomor HP tidak valid' : null,
+            validator: (v) => v == null || v.trim().length < 8
+                ? 'Nomor HP tidak valid'
+                : null,
           ),
         ],
       ),
@@ -859,9 +861,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                     coupon != null
                         ? Icons.check_circle_outline_rounded
                         : Icons.local_offer_outlined,
-                    color: coupon != null
-                        ? AppColors.maroon
-                        : AppColors.textMuted,
+                    color:
+                        coupon != null ? AppColors.maroon : AppColors.textMuted,
                     size: 18,
                   ),
                   const SizedBox(width: 10),
@@ -1049,8 +1050,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                                                         : AppColors.textMain,
                                                   ),
                                                 ),
-                                                if (coupon
-                                                    .discountLabel.isNotEmpty) ...[
+                                                if (coupon.discountLabel
+                                                    .isNotEmpty) ...[
                                                   const SizedBox(width: 6),
                                                   Container(
                                                     padding: const EdgeInsets
@@ -1217,8 +1218,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide:
-                  const BorderSide(color: AppColors.maroon, width: 1.5),
+              borderSide: const BorderSide(color: AppColors.maroon, width: 1.5),
             ),
           ),
         ),
@@ -1279,7 +1279,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
           PaymentOptionCard(
             title: 'Bayar di Kasir (Tunai)',
             badge: 'Loket Tiket',
-            subtitle: 'Bayar langsung di loket tiket / meja kasir setelah memesan',
+            subtitle:
+                'Bayar langsung di loket tiket / meja kasir setelah memesan',
             isSelected:
                 _viewModel.selectedPaymentMethod == CheckoutPaymentMethod.cash,
             onTap: () =>
@@ -1307,12 +1308,12 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
   }
 
   static const _kBankOptions = [
-    {'code': 'bca',      'label': 'BCA'},
-    {'code': 'bni',      'label': 'BNI'},
-    {'code': 'bri',      'label': 'BRI'},
+    {'code': 'bca', 'label': 'BCA'},
+    {'code': 'bni', 'label': 'BNI'},
+    {'code': 'bri', 'label': 'BRI'},
     {'code': 'echannel', 'label': 'Mandiri'},
-    {'code': 'permata',  'label': 'Permata'},
-    {'code': 'cimb',     'label': 'CIMB'},
+    {'code': 'permata', 'label': 'Permata'},
+    {'code': 'cimb', 'label': 'CIMB'},
   ];
 
   Widget _buildBankSelector() {
@@ -1433,9 +1434,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
   Widget _buildSubmitButton() {
     final isSoldOut = _viewModel.isSoldOut ||
         (_viewModel.isPresaleMode && _viewModel.selectedPresaleTier == null);
-    final canSubmit = !isSoldOut &&
-        _viewModel.ticketQuantity > 0 &&
-        !_viewModel.isSubmitting;
+    final canSubmit =
+        !isSoldOut && _viewModel.ticketQuantity > 0 && !_viewModel.isSubmitting;
 
     return SizedBox(
       height: 52,
@@ -1461,8 +1461,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                   context: context,
                   barrierDismissible: false,
                   builder: (_) => const Center(
-                    child: CircularProgressIndicator(
-                        color: AppColors.maroon),
+                    child: CircularProgressIndicator(color: AppColors.maroon),
                   ),
                 );
 
@@ -1518,8 +1517,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                   return;
                 }
 
-                final finalOrderId =
-                    result?['order_id'] as String? ?? '';
+                final finalOrderId = result?['order_id'] as String? ?? '';
                 final isQris = result?['is_qris'] as bool? ?? true;
                 final isCash = result?['is_cash'] as bool? ?? false;
                 final badgeText =
@@ -1536,8 +1534,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                     qrisData.qrString ?? chargeResult?['qr_string'] as String?;
 
                 final eTicketView = StrukTiketView(
-                  bookingId:
-                      'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}',
+                  bookingId: 'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}',
                   eventTitle: widget.eventTitle,
                   category: widget.category,
                   eventTime: widget.time,
@@ -1562,10 +1559,12 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                   DateTime? createdAt;
                   DateTime? expiredAt;
                   if (chargeResult?['created_at'] != null) {
-                    createdAt = DateTime.tryParse(chargeResult!['created_at'].toString());
+                    createdAt = DateTime.tryParse(
+                        chargeResult!['created_at'].toString());
                   }
                   if (chargeResult?['expired_at'] != null) {
-                    expiredAt = DateTime.tryParse(chargeResult!['expired_at'].toString());
+                    expiredAt = DateTime.tryParse(
+                        chargeResult!['expired_at'].toString());
                   }
                   Navigator.push(
                     context,
@@ -1593,10 +1592,12 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                   DateTime? createdAt;
                   DateTime? expiredAt;
                   if (chargeResult?['created_at'] != null) {
-                    createdAt = DateTime.tryParse(chargeResult!['created_at'].toString());
+                    createdAt = DateTime.tryParse(
+                        chargeResult!['created_at'].toString());
                   }
                   if (chargeResult?['expired_at'] != null) {
-                    expiredAt = DateTime.tryParse(chargeResult!['expired_at'].toString());
+                    expiredAt = DateTime.tryParse(
+                        chargeResult!['expired_at'].toString());
                   }
                   Navigator.push(
                     context,
@@ -1630,8 +1631,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
         style: ElevatedButton.styleFrom(
           backgroundColor: isSoldOut ? Colors.grey.shade400 : AppColors.maroon,
           disabledBackgroundColor: Colors.grey.shade300,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           elevation: isSoldOut ? 0 : 2,
         ),
         child: Row(

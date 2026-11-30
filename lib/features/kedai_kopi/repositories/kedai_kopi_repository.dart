@@ -92,6 +92,7 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
       return data
           .map((item) => CultureCoupon.fromJson(item as Map<String, dynamic>))
           .where((coupon) => coupon.status.toLowerCase() == 'aktif')
+          .where((coupon) => coupon.isApplicableTo('kedai'))
           .toList();
     }
     throw Exception('Gagal memuat kupon (HTTP ${response.statusCode})');
