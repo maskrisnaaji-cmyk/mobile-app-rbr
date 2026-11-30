@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/widgets/user_avatar_widget.dart';
 import 'package:mobile_app/core/theme/colors.dart';
+import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/features/auth/views/login_view.dart';
 import 'package:mobile_app/features/home/views/main_screen.dart';
 import 'package:mobile_app/features/pustaka/views/peminjaman_buku_screen.dart';
@@ -11,7 +12,9 @@ import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
 import 'package:mobile_app/features/profil/views/pengaturan_akun_screen.dart';
 import 'package:mobile_app/features/profil/views/pusat_bantuan_screen.dart';
 import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
+import 'package:mobile_app/features/profil/models/profil_model.dart';
 import 'package:mobile_app/features/profil/widgets/profil_menu_item.dart';
+import 'package:mobile_app/features/profil/widgets/digital_library_card.dart';
 import 'package:mobile_app/features/booking_payment/views/riwayat_pesanan_screen.dart';
 import 'package:mobile_app/features/chatbot/views/chatbot_view.dart';
 
@@ -50,6 +53,35 @@ class _ProfilViewState extends State<ProfilView> {
         ),
       );
     }
+  }
+
+  void _showDigitalLibraryCard() {
+    final profile = _viewModel.profile ??
+        UserProfileModel(
+          name: _viewModel.userName,
+          email: _viewModel.userEmail,
+          initials: UserSession.parseInitials(_viewModel.userName),
+          photoUrl: _viewModel.photoUrl,
+          memberId: _viewModel.memberId,
+        );
+
+    showGeneralDialog<void>(
+      context: context,
+      barrierLabel: 'Kartu Pustaka Digital',
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: 0.72),
+      transitionDuration: const Duration(milliseconds: 280),
+      pageBuilder: (_, __, ___) => DigitalLibraryCard(profile: profile),
+      transitionBuilder: (_, animation, __, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.96, end: 1).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+          ),
+          child: child,
+        ),
+      ),
+    );
   }
 
   void _showEditProfileDialog() {
@@ -380,7 +412,7 @@ class _ProfilViewState extends State<ProfilView> {
     final profile = _viewModel.profile;
     final borrowedCount = profile?.borrowedBooksCount.toString() ?? '12';
     final agendasCount = profile?.culturalAgendasCount.toString() ?? '8';
-    final memberId = profile?.memberId ?? 'RBR-2024-8842';
+    final memberId = _viewModel.memberId;
 
     return Container(
       width: double.infinity,
@@ -443,10 +475,17 @@ class _ProfilViewState extends State<ProfilView> {
                         ],
                       ),
                     ),
-                    const Icon(
-                      Icons.qr_code_2_rounded,
-                      color: AppColors.maroon,
-                      size: 20,
+                    InkWell(
+                      onTap: _showDigitalLibraryCard,
+                      borderRadius: BorderRadius.circular(12),
+                      child: const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: Icon(
+                          Icons.qr_code_2_rounded,
+                          color: AppColors.maroon,
+                          size: 20,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -565,11 +604,14 @@ class _ProfilViewState extends State<ProfilView> {
                         : (profile?.favoriteCollectionsCount.toString() ?? '0');
                     return Row(
                       children: [
-                        ProfilStatItem(count: borrowedCount, label: 'Buku Pinjam'),
+                        ProfilStatItem(
+                            count: borrowedCount, label: 'Buku Pinjam'),
                         _buildVerticalDivider(),
-                        ProfilStatItem(count: agendasCount, label: 'Agenda Budaya'),
+                        ProfilStatItem(
+                            count: agendasCount, label: 'Agenda Budaya'),
                         _buildVerticalDivider(),
-                        ProfilStatItem(count: dynamicFavCount, label: 'Koleksi Suka'),
+                        ProfilStatItem(
+                            count: dynamicFavCount, label: 'Koleksi Suka'),
                       ],
                     );
                   },

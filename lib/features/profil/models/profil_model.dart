@@ -14,7 +14,7 @@ class UserProfileModel {
     required this.email,
     required this.initials,
     this.photoUrl,
-    this.memberId = 'RBR-2024-8842',
+    required this.memberId,
     this.borrowedBooksCount = 12,
     this.culturalAgendasCount = 8,
     this.favoriteCollectionsCount = 14,

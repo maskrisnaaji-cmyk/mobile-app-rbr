@@ -35,7 +35,17 @@ class ProfilRepositoryImpl implements ProfilRepository {
       email: session.email,
       initials: session.initials,
       photoUrl: session.photoUrl,
+      memberId: _memberIdFor(session.userId, session.email),
     );
+  }
+
+  String _memberIdFor(dynamic userId, String email) {
+    final id = userId?.toString().trim();
+    if (id != null && id.isNotEmpty) return 'RBR-$id';
+    final normalizedEmail = email.trim().toLowerCase();
+    final checksum = normalizedEmail.codeUnits
+        .fold<int>(0, (sum, code) => (sum * 31 + code) % 1000000);
+    return 'RBR-${checksum.toString().padLeft(6, '0')}';
   }
 
   @override

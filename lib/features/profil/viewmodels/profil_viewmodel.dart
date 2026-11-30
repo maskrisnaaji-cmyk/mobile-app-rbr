@@ -21,6 +21,18 @@ class ProfilViewModel extends ChangeNotifier {
   String get userName => _profile?.name ?? UserSession.instance.name;
   String get userEmail => _profile?.email ?? UserSession.instance.email;
   String? get photoUrl => _profile?.photoUrl ?? UserSession.instance.photoUrl;
+  String get memberId => _profile?.memberId ?? _memberIdFromSession();
+
+  String _memberIdFromSession() {
+    final session = UserSession.instance;
+    final id = session.userId?.toString().trim();
+    if (id != null && id.isNotEmpty) return 'RBR-$id';
+    final checksum = session.email.trim().toLowerCase().codeUnits.fold<int>(
+          0,
+          (sum, code) => (sum * 31 + code) % 1000000,
+        );
+    return 'RBR-${checksum.toString().padLeft(6, '0')}';
+  }
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
