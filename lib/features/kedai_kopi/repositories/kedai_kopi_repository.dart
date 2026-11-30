@@ -83,7 +83,27 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
 
   @override
   Future<List<CultureCoupon>> getCoupons() async {
-    return CultureCoupon.fetchAll(orderType: 'kedai');
+    // Kirim query ?category=kedai ke API agar backend dapat pra-filter
+    final uri = Uri.parse(ApiConfig.couponsUrl)
+        .replace(queryParameters: {'category': 'kedai'});
+    final response = await http
+        .get(uri)
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as List<dynamic>;
+      return data
+          .map((item) => CultureCoupon.fromJson(item as Map<String, dynamic>))
+          .where((coupon) => coupon.status.toLowerCase() == 'aktif')
+          // Filter ulang di sisi klien: hanya kupon yang applicable untuk kedai
+          .where((coupon) {
+            final scope = coupon.applicableTo.toLowerCase();
+            if (scope == 'all' || scope.isEmpty) return coupon.isForKedai;
+            return scope == 'kedai';
+          })
+          .toList();
+    }
+    throw Exception('Gagal memuat kupon (HTTP ${response.statusCode})');
   }
 
   @override

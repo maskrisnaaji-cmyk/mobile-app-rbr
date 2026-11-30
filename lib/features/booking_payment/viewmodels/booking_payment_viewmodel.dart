@@ -3,6 +3,7 @@ import 'package:mobile_app/features/agenda/models/presale_tier_model.dart';
 import 'package:mobile_app/features/agenda/repositories/presale_repository.dart';
 import 'package:mobile_app/features/booking_payment/models/payment_model.dart';
 import 'package:mobile_app/features/booking_payment/repositories/booking_payment_repository.dart';
+import 'package:mobile_app/features/kedai_kopi/models/coupon_model.dart';
 
 // ---------------------------------------------------------------------------
 // BookingCheckoutViewModel
@@ -321,6 +322,42 @@ class BookingCheckoutViewModel extends ChangeNotifier {
       items: items,
       totalPrice: totalPrice,
     );
+  }
+
+  /// Memvalidasi kode kupon yang dimasukkan secara manual untuk konteks **Agenda / Tiket**.
+  ///
+  /// [availableCoupons] adalah daftar kupon yang sudah difilter untuk agenda
+  /// (hasil dari [CultureCoupon.fetchAll(orderType: 'agenda')]).
+  ///
+  /// Mengembalikan:
+  /// - `null` jika kode ditemukan dan valid untuk agenda.
+  /// - Pesan error `String` jika kode tidak ditemukan, tidak aktif, atau bukan
+  ///   kupon agenda (misalnya kupon kedai seperti `KOPIKULTUR` tidak akan diterima).
+  static String? validateAgendaCouponCode(
+    String code,
+    List<CultureCoupon> availableCoupons,
+  ) {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.isEmpty) return 'Kode kupon tidak boleh kosong.';
+
+    final found = availableCoupons.cast<CultureCoupon?>().firstWhere(
+          (c) => c?.code == normalized,
+          orElse: () => null,
+        );
+
+    if (found == null) {
+      return 'Kode kupon "$normalized" tidak ditemukan atau tidak aktif untuk Tiket Agenda.';
+    }
+
+    final scope = found.applicableTo.toLowerCase();
+    final validForAgenda = scope == 'all' || scope.isEmpty
+        ? found.isForAgenda
+        : scope == 'agenda' || scope == 'ticket';
+    if (!validForAgenda) {
+      return 'Kupon "$normalized" hanya berlaku untuk Kedai Kopi, bukan Tiket Agenda.';
+    }
+
+    return null; // valid
   }
 }
 

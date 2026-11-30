@@ -251,6 +251,35 @@ class KedaiKopiViewModel extends ChangeNotifier {
     }
   }
 
+  /// Memvalidasi kode kupon yang dimasukkan secara manual untuk konteks **Kedai Kopi**.
+  ///
+  /// Mengembalikan:
+  /// - `null` jika kode ditemukan dan valid untuk kedai.
+  /// - Pesan error `String` jika kode tidak ditemukan, tidak aktif, atau bukan
+  ///   kupon kedai (misalnya kupon agenda seperti `BUDAYAKU20` tidak akan diterima).
+  String? validateKedaiCouponCode(String code) {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.isEmpty) return 'Kode kupon tidak boleh kosong.';
+
+    final found = _coupons.cast<CultureCoupon?>().firstWhere(
+          (c) => c?.code == normalized,
+          orElse: () => null,
+        );
+
+    if (found == null) {
+      return 'Kode kupon "$normalized" tidak ditemukan atau tidak aktif.';
+    }
+
+    final scope = found.applicableTo.toLowerCase();
+    final validForKedai =
+        scope == 'all' || scope.isEmpty ? found.isForKedai : scope == 'kedai';
+    if (!validForKedai) {
+      return 'Kupon "$normalized" hanya berlaku untuk Tiket Agenda, bukan Kedai Kopi.';
+    }
+
+    return null; // valid
+  }
+
   /// Memperbarui query pencarian
   void updateSearch(String query) {
     _searchQuery = query.toLowerCase();
