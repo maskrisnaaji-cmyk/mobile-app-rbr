@@ -8,13 +8,6 @@ import 'package:mobile_app/features/kedai_kopi/widgets/menu_item_card.dart';
 import 'package:mobile_app/features/notification/viewmodels/notification_viewmodel.dart';
 import 'package:mobile_app/features/notification/views/notification_view.dart';
 
-class _CoffeeTable {
-  final int number;
-  final bool isOccupied;
-
-  const _CoffeeTable({required this.number, required this.isOccupied});
-}
-
 class KedaiKopiView extends StatefulWidget {
   final KedaiKopiViewModel? viewModel;
 
@@ -28,17 +21,6 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
   late final KedaiKopiViewModel _viewModel;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
-
-  static const List<_CoffeeTable> _tables = [
-    _CoffeeTable(number: 1, isOccupied: false),
-    _CoffeeTable(number: 2, isOccupied: true),
-    _CoffeeTable(number: 3, isOccupied: false),
-    _CoffeeTable(number: 4, isOccupied: true),
-    _CoffeeTable(number: 5, isOccupied: false),
-    _CoffeeTable(number: 6, isOccupied: false),
-    _CoffeeTable(number: 7, isOccupied: true),
-    _CoffeeTable(number: 8, isOccupied: false),
-  ];
 
   @override
   void initState() {
@@ -89,133 +71,151 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) {
-        final currentSelected = _viewModel.selectedTableNumber;
-        return SafeArea(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.lightBorder,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
+        return ListenableBuilder(
+          listenable: _viewModel,
+          builder: (context, _) {
+            final currentSelected = _viewModel.selectedTableNumber;
+            final tables = _viewModel.tables;
+            return SafeArea(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  'Pilih Nomor Meja',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.darkText,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'Pilih meja yang kosong untuk menikmati pesanan di kedai.',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    color: AppColors.greyText,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildTableLegend(
-                      color: AppColors.accentGreen,
-                      label: 'Kosong',
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.lightBorder,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
                     ),
-                    _buildTableLegend(
-                      color: const Color(0xFFE5E7EB),
-                      label: 'Terisi',
+                    const SizedBox(height: 18),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Pilih Nomor Meja',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.darkText,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Refresh status meja',
+                          icon: const Icon(Icons.refresh_rounded),
+                          onPressed: () => _viewModel.fetchTables(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Pilih meja yang kosong untuk menikmati pesanan di kedai.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: AppColors.greyText,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        _buildTableLegend(
+                          color: AppColors.accentGreen,
+                          label: 'Kosong',
+                        ),
+                        _buildTableLegend(
+                          color: const Color(0xFFE5E7EB),
+                          label: 'Terisi',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: tables.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: 1.05,
+                      ),
+                      itemBuilder: (context, index) {
+                        final table = tables[index];
+                        final isSelected = table.number == currentSelected;
+                        final isAvailable = table.isAvailable;
+                        final color = isSelected
+                            ? AppColors.maroon
+                            : isAvailable
+                                ? AppColors.accentGreen
+                                : const Color(0xFFE5E7EB);
+
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: isAvailable
+                              ? () => Navigator.pop(context, table.number)
+                              : null,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: color.withValues(
+                                  alpha:
+                                      isAvailable || isSelected ? 0.12 : 0.7),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                  color: color, width: isSelected ? 2 : 1),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.table_restaurant_outlined,
+                                  color: isAvailable || isSelected
+                                      ? color
+                                      : AppColors.greyText,
+                                  size: 22,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Meja ${table.number.toString().padLeft(2, '0')}',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: isAvailable || isSelected
+                                        ? color
+                                        : AppColors.greyText,
+                                  ),
+                                ),
+                                Text(
+                                  isAvailable ? 'Kosong' : 'Terisi',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 9,
+                                    color: isAvailable || isSelected
+                                        ? color
+                                        : AppColors.greyText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _tables.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 1.05,
-                  ),
-                  itemBuilder: (context, index) {
-                    final table = _tables[index];
-                    final isSelected = table.number == currentSelected;
-                    final isAvailable = !table.isOccupied;
-                    final color = isSelected
-                        ? AppColors.maroon
-                        : isAvailable
-                            ? AppColors.accentGreen
-                            : const Color(0xFFE5E7EB);
-
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: isAvailable
-                          ? () => Navigator.pop(context, table.number)
-                          : null,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: color.withValues(
-                              alpha: isAvailable || isSelected ? 0.12 : 0.7),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                              color: color, width: isSelected ? 2 : 1),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.table_restaurant_outlined,
-                              color: isAvailable || isSelected
-                                  ? color
-                                  : AppColors.greyText,
-                              size: 22,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Meja ${table.number.toString().padLeft(2, '0')}',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: isAvailable || isSelected
-                                    ? color
-                                    : AppColors.greyText,
-                              ),
-                            ),
-                            Text(
-                              isAvailable ? 'Kosong' : 'Terisi',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 9,
-                                color: isAvailable || isSelected
-                                    ? color
-                                    : AppColors.greyText,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -295,12 +295,14 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                                 icon: const Icon(Icons.search_rounded,
                                     color: AppColors.darkText),
                                 tooltip: 'Cari menu',
-                                onPressed: () => _searchFocusNode.requestFocus(),
+                                onPressed: () =>
+                                    _searchFocusNode.requestFocus(),
                               ),
                               ListenableBuilder(
                                 listenable: NotificationViewModel.instance,
                                 builder: (context, _) {
-                                  final unread = NotificationViewModel.instance.unreadCount;
+                                  final unread = NotificationViewModel
+                                      .instance.unreadCount;
                                   return Stack(
                                     clipBehavior: Clip.none,
                                     children: [
@@ -312,10 +314,12 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                                           await Navigator.push(
                                             context,
                                             MaterialPageRoute(
-                                              builder: (_) => const NotificationView(),
+                                              builder: (_) =>
+                                                  const NotificationView(),
                                             ),
                                           );
-                                          NotificationViewModel.instance.fetchNotifications();
+                                          NotificationViewModel.instance
+                                              .fetchNotifications();
                                         },
                                       ),
                                       if (unread > 0)
@@ -484,8 +488,7 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         itemCount: vm.categories.length,
                         itemBuilder: (context, index) {
-                          final isSelected =
-                              vm.selectedCategoryIndex == index;
+                          final isSelected = vm.selectedCategoryIndex == index;
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: ChoiceChip(
@@ -561,8 +564,8 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                                               const SizedBox(height: 16),
                                               Text(
                                                 'Menu tidak ditemukan',
-                                                style: GoogleFonts
-                                                    .plusJakartaSans(
+                                                style:
+                                                    GoogleFonts.plusJakartaSans(
                                                   fontSize: 15,
                                                   fontWeight: FontWeight.bold,
                                                   color: AppColors.darkText,
@@ -574,8 +577,8 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                                                     ? 'Menu dengan kata kunci "${vm.searchQuery}" tidak ditemukan. Coba kata kunci lain.'
                                                     : 'Tidak ada menu pada kategori ini.',
                                                 textAlign: TextAlign.center,
-                                                style: GoogleFonts
-                                                    .plusJakartaSans(
+                                                style:
+                                                    GoogleFonts.plusJakartaSans(
                                                   fontSize: 12,
                                                   color: AppColors.greyText,
                                                 ),
@@ -588,23 +591,22 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                                   : ListView.builder(
                                       physics:
                                           const AlwaysScrollableScrollPhysics(
-                                              parent:
-                                                  BouncingScrollPhysics()),
+                                              parent: BouncingScrollPhysics()),
                                       padding: const EdgeInsets.only(
                                           left: 20, right: 20, bottom: 90),
                                       itemCount: vm.filteredMenuList.length,
                                       itemBuilder: (context, index) {
-                                        final menu =
-                                            vm.filteredMenuList[index];
+                                        final menu = vm.filteredMenuList[index];
                                         return MenuItemCard(
                                           name: menu.name,
                                           price: menu.price,
                                           image: menu.image,
-                                          imageColor: _colorForCategory(
-                                              menu.category),
+                                          imageColor:
+                                              _colorForCategory(menu.category),
                                           count: vm.itemCounts[menu.name] ?? 0,
                                           isAvailable: menu.isAvailable,
-                                          onAdd: () => _viewModel.addToCart(menu),
+                                          onAdd: () =>
+                                              _viewModel.addToCart(menu),
                                           onRemove: () => _viewModel
                                               .decrementItem(menu.name),
                                         );
@@ -623,9 +625,8 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                   child: AnimatedSlide(
                     duration: const Duration(milliseconds: 320),
                     curve: Curves.easeOutCubic,
-                    offset: vm.totalItems > 0
-                        ? Offset.zero
-                        : const Offset(0, 1.5),
+                    offset:
+                        vm.totalItems > 0 ? Offset.zero : const Offset(0, 1.5),
                     child: AnimatedOpacity(
                       duration: const Duration(milliseconds: 250),
                       opacity: vm.totalItems > 0 ? 1.0 : 0.0,

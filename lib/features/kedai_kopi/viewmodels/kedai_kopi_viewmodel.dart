@@ -5,6 +5,7 @@ import 'package:mobile_app/features/kedai_kopi/models/coupon_model.dart';
 import 'package:mobile_app/features/kedai_kopi/models/menu_model.dart';
 import 'package:mobile_app/features/booking_payment/models/payment_model.dart';
 import 'package:mobile_app/features/kedai_kopi/repositories/kedai_kopi_repository.dart';
+import 'package:mobile_app/features/kedai_kopi/models/table_model.dart';
 
 /// ViewModel untuk mengelola seluruh state dan logika bisnis fitur Kedai Kopi
 class KedaiKopiViewModel extends ChangeNotifier {
@@ -18,6 +19,7 @@ class KedaiKopiViewModel extends ChangeNotifier {
   bool _isLoading = true;
   String? _errorMessage;
   int? _selectedTableNumber;
+  List<KedaiTable> _tables = [];
   String _searchQuery = '';
   int _selectedCategoryIndex = 0;
 
@@ -92,6 +94,7 @@ class KedaiKopiViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   int? get selectedTableNumber => _selectedTableNumber;
+  List<KedaiTable> get tables => List.unmodifiable(_tables);
   String get searchQuery => _searchQuery;
   int get selectedCategoryIndex => _selectedCategoryIndex;
   List<MenuModel> get allMenuList => _allMenuList;
@@ -160,6 +163,7 @@ class KedaiKopiViewModel extends ChangeNotifier {
     }
     _applyFilter();
     fetchMenus();
+    fetchTables();
   }
 
   /// Memulai sinkronisasi otomatis status menu secara berkala
@@ -167,7 +171,25 @@ class KedaiKopiViewModel extends ChangeNotifier {
     _autoRefreshTimer?.cancel();
     _autoRefreshTimer = Timer.periodic(interval, (_) {
       fetchMenus(silent: true);
+      fetchTables(silent: true);
     });
+  }
+
+  Future<void> fetchTables({bool silent = false}) async {
+    try {
+      final tables = await repository.getTables();
+      if (tables.isNotEmpty) {
+        _tables = tables;
+        if (_selectedTableNumber != null &&
+            !_tables.any((table) =>
+                table.number == _selectedTableNumber && table.isAvailable)) {
+          _selectedTableNumber = null;
+        }
+        notifyListeners();
+      }
+    } catch (_) {
+      // Meja tetap menampilkan state terakhir jika API sedang tidak tersedia.
+    }
   }
 
   /// Menghentikan sinkronisasi otomatis

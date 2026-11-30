@@ -73,6 +73,7 @@ class ApiConfig {
 
   static String get kedaiMenusUrl => '$baseUrl/kedai/menus';
   static String get kedaiOrdersUrl => '$baseUrl/kedai/orders';
+  static String get kedaiTablesUrl => '$baseUrl/kedai/tables';
   static String kedaiOrderPayUrl(String orderCode) =>
       '$baseUrl/kedai/orders/$orderCode/pay';
   static String kedaiOrderCheckStatusUrl(String orderCode) =>

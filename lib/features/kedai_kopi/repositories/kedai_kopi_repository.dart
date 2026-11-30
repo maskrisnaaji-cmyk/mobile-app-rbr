@@ -6,12 +6,14 @@ import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/features/kedai_kopi/models/cart_item_model.dart';
 import 'package:mobile_app/features/kedai_kopi/models/coupon_model.dart';
 import 'package:mobile_app/features/kedai_kopi/models/menu_model.dart';
+import 'package:mobile_app/features/kedai_kopi/models/table_model.dart';
 
 /// Kontrak repositori untuk fitur Kedai Kopi
 abstract class KedaiKopiRepository {
   /// Mengambil daftar menu kedai kopi dari backend
   Future<List<MenuModel>> getMenus();
   Future<List<CultureCoupon>> getCoupons();
+  Future<List<KedaiTable>> getTables();
 
   /// Mengirim pesanan meja / charge transaksi kedai
   Future<Map<String, dynamic>?> submitOrder({
@@ -49,6 +51,21 @@ abstract class KedaiKopiRepository {
 
 /// Implementasi [KedaiKopiRepository]
 class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
+  @override
+  Future<List<KedaiTable>> getTables() async {
+    final response = await http
+        .get(Uri.parse(ApiConfig.kedaiTablesUrl))
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200)
+      throw Exception('Gagal memuat meja (HTTP ${response.statusCode})');
+    final decoded = jsonDecode(response.body);
+    final rows = decoded is Map<String, dynamic> ? decoded['data'] : decoded;
+    if (rows is! List) return [];
+    return rows
+        .map((item) => KedaiTable.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
   @override
   Future<List<MenuModel>> getMenus() async {
     final response = await http
