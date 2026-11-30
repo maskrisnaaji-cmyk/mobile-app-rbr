@@ -25,12 +25,22 @@ abstract class KedaiKopiRepository {
     dynamic userId,
   });
 
+  Future<Map<String, dynamic>?> submitSnapOrder({
+    required String orderId,
+    required int grossAmount,
+    required String customerName,
+    required List<CartItem> items,
+    String? couponCode,
+    dynamic userId,
+  });
+
   /// Mendaftarkan pesanan baru ke backend kedai (status: UNPAID)
   Future<Map<String, dynamic>?> createKedaiOrder({
     required String orderCode,
     required String tableNumber,
     required List<CartItem> items,
     required int totalPrice,
+    String paymentMethod = 'kasir',
   });
 
   /// Mengkonfirmasi pembayaran pesanan kedai (payment_status → PAID)
@@ -102,11 +112,39 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
   }
 
   @override
+  Future<Map<String, dynamic>?> submitSnapOrder({
+    required String orderId,
+    required int grossAmount,
+    required String customerName,
+    required List<CartItem> items,
+    String? couponCode,
+    dynamic userId,
+  }) {
+    return PaymentService.createSnapTransaction(
+      orderId: orderId,
+      grossAmount: grossAmount,
+      customerName: customerName,
+      orderType: 'kedai',
+      couponCode: couponCode,
+      userId: userId,
+      items: items
+          .map((i) => {
+                'id': i.name,
+                'name': i.name,
+                'price': i.price,
+                'quantity': i.quantity,
+              })
+          .toList(),
+    );
+  }
+
+  @override
   Future<Map<String, dynamic>?> createKedaiOrder({
     required String orderCode,
     required String tableNumber,
     required List<CartItem> items,
     required int totalPrice,
+    String paymentMethod = 'kasir',
   }) async {
     try {
       final userId = UserSession.instance.userId;
@@ -114,6 +152,7 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
       final payload = jsonEncode({
         'order_code': orderCode,
         'table_number': tableNumber,
+        'payment_method': paymentMethod,
         if (userId != null) 'user_id': userId,
         'items': items
             .map((i) => {

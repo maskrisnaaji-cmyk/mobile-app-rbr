@@ -37,7 +37,8 @@ class KedaiKopiViewModel extends ChangeNotifier {
   final Map<String, int> _itemPrices = {};
 
   // ── State Transaksi Pembayaran ────────────────────────────────────────────
-  int _selectedPaymentMethod = 0; // 0: QRIS, 1: Bayar di Kasir (Tunai), 2: Transfer Bank (Virtual Account)
+  int _selectedPaymentMethod =
+      0; // 0: QRIS, 1: Bayar di Kasir (Tunai), 2: Transfer Bank (Virtual Account)
   String _selectedBank = 'bca'; // Bank aktif saat memilih VA
   bool _isSubmittingOrder = false;
 
@@ -349,12 +350,38 @@ class KedaiKopiViewModel extends ChangeNotifier {
     }
   }
 
+  Future<Map<String, dynamic>?> submitSnapOrderTransaction({
+    required String orderId,
+    required int grossAmount,
+    required String customerName,
+    required List<CartItem> items,
+    String? couponCode,
+    dynamic userId,
+  }) async {
+    _isSubmittingOrder = true;
+    notifyListeners();
+    try {
+      return await repository.submitSnapOrder(
+        orderId: orderId,
+        grossAmount: grossAmount,
+        customerName: customerName,
+        items: items,
+        couponCode: couponCode,
+        userId: userId,
+      );
+    } finally {
+      _isSubmittingOrder = false;
+      notifyListeners();
+    }
+  }
+
   /// Mendaftarkan pesanan baru ke backend kedai (status: UNPAID)
   Future<Map<String, dynamic>?> createKedaiOrder({
     required String orderCode,
     required String tableNumber,
     required List<CartItem> items,
     required int totalPrice,
+    String paymentMethod = 'kasir',
   }) async {
     try {
       return await repository.createKedaiOrder(
@@ -362,6 +389,7 @@ class KedaiKopiViewModel extends ChangeNotifier {
         tableNumber: tableNumber,
         items: items,
         totalPrice: totalPrice,
+        paymentMethod: paymentMethod,
       );
     } catch (_) {
       return null;
@@ -386,8 +414,7 @@ class KedaiKopiViewModel extends ChangeNotifier {
       final nameMatches = menu.name.toLowerCase().contains(_searchQuery);
       final categoryMatches =
           menu.category.toLowerCase().contains(_searchQuery);
-      final descMatches =
-          menu.description.toLowerCase().contains(_searchQuery);
+      final descMatches = menu.description.toLowerCase().contains(_searchQuery);
       final matchesSearch =
           _searchQuery.isEmpty || nameMatches || categoryMatches || descMatches;
       final matchesCategory =

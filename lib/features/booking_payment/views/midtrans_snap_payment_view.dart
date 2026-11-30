@@ -1,0 +1,179 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:mobile_app/core/config/api_config.dart';
+import 'package:mobile_app/core/services/payment_service.dart';
+import 'package:mobile_app/features/booking_payment/viewmodels/booking_payment_viewmodel.dart';
+
+/// Layar Snap untuk checkout kedai.
+/// Status PAID hanya dikirim setelah backend mengonfirmasi settlement/paid.
+class MidtransSnapPaymentView extends StatefulWidget {
+  final String redirectUrl;
+  final String orderId;
+  final String kedaiOrderCode;
+  final Widget? nextScreen;
+
+  const MidtransSnapPaymentView({
+    super.key,
+    required this.redirectUrl,
+    required this.orderId,
+    required this.kedaiOrderCode,
+    this.nextScreen,
+  });
+
+  @override
+  State<MidtransSnapPaymentView> createState() =>
+      _MidtransSnapPaymentViewState();
+}
+
+class _MidtransSnapPaymentViewState extends State<MidtransSnapPaymentView>
+    with WidgetsBindingObserver {
+  late final WebViewController _controller;
+  late final PaymentStatusViewModel _paymentViewModel;
+  bool _finishing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _paymentViewModel = PaymentStatusViewModel();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(NavigationDelegate(
+        onNavigationRequest: (request) {
+          if (_looksLikeSuccessfulFinish(request.url)) {
+            _completePayment();
+          }
+          return NavigationDecision.navigate;
+        },
+      ))
+      ..loadRequest(Uri.parse(ApiConfig.resolveUrl(widget.redirectUrl)));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_finishing) {
+      _checkStatusAndComplete();
+    }
+  }
+
+  bool _looksLikeSuccessfulFinish(String url) {
+    final lower = url.toLowerCase();
+    return lower.contains('status_code=200') ||
+        lower.contains('transaction_status=settlement') ||
+        lower.contains('transaction_status=capture') ||
+        lower.contains('finish') &&
+            (lower.contains('success') || lower.contains('status_code=200'));
+  }
+
+  Future<bool> _confirmIfSettled() async {
+    final result =
+        await PaymentService.checkKedaiOrderStatus(widget.kedaiOrderCode);
+    final paymentStatus = result?['payment_status']?.toString().toUpperCase();
+    if (paymentStatus != 'PAID') return false;
+    return _paymentViewModel.confirmKedaiOrderPayment(widget.kedaiOrderCode);
+  }
+
+  Future<void> _checkStatusAndComplete() async {
+    if (_finishing || !mounted) return;
+    _finishing = true;
+    final confirmed = await _confirmIfSettled();
+    if (!mounted) return;
+    if (confirmed) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => widget.nextScreen ?? const SizedBox.shrink(),
+        ),
+      );
+    } else {
+      _finishing = false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pembayaran belum berstatus settlement.')),
+      );
+    }
+  }
+
+  Future<void> _completePayment() async {
+    if (_finishing || !mounted) return;
+    _finishing = true;
+    final confirmed = await _confirmIfSettled();
+    if (!mounted) return;
+    if (confirmed) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => widget.nextScreen ?? const SizedBox.shrink(),
+        ),
+      );
+    } else {
+      _finishing = false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pembayaran belum berstatus settlement.')),
+      );
+    }
+  }
+
+  Future<bool> _handleClose() async {
+    // Ketika Snap ditutup setelah pembayaran, cek status sekali lagi.
+    // Jika masih pending, pengguna tetap kembali tanpa mengubah order menjadi PAID.
+    if (!_finishing) {
+      _finishing = true;
+      await _confirmIfSettled();
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return WillPopScope(
+      onWillPop: _handleClose,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Pembayaran Midtrans'),
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () async {
+              await _handleClose();
+              if (mounted) Navigator.pop(context);
+            },
+          ),
+        ),
+        body: WebViewWidget(controller: _controller),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _finishing ? null : _checkStatusAndComplete,
+                    child: const Text('Cek Status Pembayaran'),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    final uri = Uri.tryParse(widget.redirectUrl);
+                    if (uri != null) {
+                      await launchUrl(uri,
+                          mode: LaunchMode.externalApplication);
+                    }
+                  },
+                  child: const Text('Buka di Browser Luar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -10,6 +10,7 @@ import 'package:mobile_app/features/booking_payment/widgets/payment_option_card.
 import 'package:mobile_app/features/booking_payment/widgets/price_summary_card.dart';
 import 'package:mobile_app/features/booking_payment/views/qris_payment_view.dart';
 import 'package:mobile_app/features/booking_payment/views/va_payment_view.dart';
+import 'package:mobile_app/features/booking_payment/views/midtrans_snap_payment_view.dart';
 import 'package:mobile_app/features/booking_payment/views/struk_pembayaran_view.dart';
 import 'package:mobile_app/features/booking_payment/models/payment_model.dart';
 import 'package:mobile_app/features/kedai_kopi/viewmodels/kedai_kopi_viewmodel.dart';
@@ -868,12 +869,12 @@ class _PesananMejaViewState extends State<PesananMejaView> {
   }
 
   static const _kBankOptions = [
-    {'code': 'bca',      'label': 'BCA'},
-    {'code': 'bni',      'label': 'BNI'},
-    {'code': 'bri',      'label': 'BRI'},
+    {'code': 'bca', 'label': 'BCA'},
+    {'code': 'bni', 'label': 'BNI'},
+    {'code': 'bri', 'label': 'BRI'},
     {'code': 'echannel', 'label': 'Mandiri'},
-    {'code': 'permata',  'label': 'Permata'},
-    {'code': 'cimb',     'label': 'CIMB'},
+    {'code': 'permata', 'label': 'Permata'},
+    {'code': 'cimb', 'label': 'CIMB'},
   ];
 
   Widget _buildBankSelector() {
@@ -901,8 +902,7 @@ class _PesananMejaViewState extends State<PesananMejaView> {
               b['label']!,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
-                fontWeight:
-                    isActive ? FontWeight.bold : FontWeight.w500,
+                fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
                 color: isActive ? AppColors.maroon : AppColors.greyText,
               ),
             ),
@@ -956,6 +956,7 @@ class _PesananMejaViewState extends State<PesananMejaView> {
               tableNumber: table,
               items: items,
               totalPrice: total,
+              paymentMethod: isQris ? 'qris' : 'va',
             );
             NotificationViewModel.instance.fetchNotifications();
 
@@ -970,17 +971,28 @@ class _PesananMejaViewState extends State<PesananMejaView> {
               return;
             }
 
-            // 2. Buat charge transaksi (Midtrans Sandbox: QRIS atau Bank Transfer VA)
-            final chargeResult = await _viewModel.submitOrderTransaction(
+            // 2. Buat transaksi Snap. Jika gagal, pertahankan fallback Core API
+            // QRIS/VA agar checkout lokal tetap dapat dipakai.
+            var chargeResult = await _viewModel.submitSnapOrderTransaction(
               orderId: cleanOrder,
               grossAmount: total,
               customerName: 'Pelanggan $table',
-              paymentType: isQris ? 'qris' : 'bank_transfer',
-              bank: isQris ? '' : _viewModel.selectedBank,
               items: items,
               couponCode: _selectedCoupon?.code,
               userId: UserSession.instance.userId,
             );
+            if (chargeResult == null) {
+              chargeResult = await _viewModel.submitOrderTransaction(
+                orderId: cleanOrder,
+                grossAmount: total,
+                customerName: 'Pelanggan $table',
+                paymentType: isQris ? 'qris' : 'bank_transfer',
+                bank: isQris ? '' : _viewModel.selectedBank,
+                items: items,
+                couponCode: _selectedCoupon?.code,
+                userId: UserSession.instance.userId,
+              );
+            }
             if (!mounted) return;
             Navigator.pop(context); // Tutup loading dialog
 
@@ -1006,6 +1018,23 @@ class _PesananMejaViewState extends State<PesananMejaView> {
             }
 
             final finalOrderId = chargeResult?['order_id'] ?? cleanOrder;
+
+            final redirectUrl = chargeResult?['redirect_url']?.toString();
+            if (redirectUrl != null && redirectUrl.isNotEmpty) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MidtransSnapPaymentView(
+                    redirectUrl: redirectUrl,
+                    orderId: finalOrderId.toString(),
+                    kedaiOrderCode: cleanOrder,
+                    nextScreen: strukView,
+                  ),
+                ),
+              );
+              return;
+            }
+
             final paidAmount =
                 (chargeResult?['gross_amount'] as num?)?.toInt() ?? total;
 
@@ -1093,6 +1122,7 @@ class _PesananMejaViewState extends State<PesananMejaView> {
             tableNumber: table,
             items: items,
             totalPrice: total,
+            paymentMethod: 'cash',
           );
           NotificationViewModel.instance.fetchNotifications();
 

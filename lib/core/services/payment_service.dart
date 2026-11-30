@@ -20,8 +20,8 @@ class PaymentService {
     String? customerEmail,
     String? customerPhone,
     required String paymentType, // 'qris' atau 'bank_transfer'
-    String bank = 'bca',        // 'bca', 'bni', 'bri', 'mandiri', 'permata'
-    String orderType = 'kedai',  // 'kedai' or 'ticket'
+    String bank = 'bca', // 'bca', 'bni', 'bri', 'mandiri', 'permata'
+    String orderType = 'kedai', // 'kedai' or 'ticket'
     int? eventId,
     List<Map<String, dynamic>>? items,
     String? couponCode,
@@ -75,8 +75,55 @@ class PaymentService {
     }
   }
 
+  /// Membuat transaksi Midtrans Snap. Redirect URL ini dibuka di WebView
+  /// agar aplikasi dapat menangkap finish URL lalu menyinkronkan status order.
+  static Future<Map<String, dynamic>?> createSnapTransaction({
+    required String orderId,
+    required int grossAmount,
+    required String customerName,
+    String? customerEmail,
+    String? customerPhone,
+    String orderType = 'kedai',
+    List<Map<String, dynamic>>? items,
+    String? couponCode,
+    dynamic userId,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse(ApiConfig.paymentSnapUrl),
+            headers: _jsonHeaders(),
+            body: jsonEncode({
+              'order_id': orderId,
+              'gross_amount': grossAmount,
+              'customer_name': customerName,
+              'customer_email': customerEmail ?? 'customer@rumahbudayaratna.id',
+              'customer_phone': customerPhone ?? '081234567890',
+              'order_type': orderType,
+              if (items != null) 'items': items,
+              if (couponCode != null && couponCode.isNotEmpty)
+                'coupon_code': couponCode,
+              if ((userId ?? UserSession.instance.userId) != null)
+                'user_id': userId ?? UserSession.instance.userId,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      if (response.statusCode == 200 &&
+          decoded is Map<String, dynamic> &&
+          decoded['success'] == true) {
+        final data = decoded['data'];
+        return data is Map<String, dynamic> ? data : decoded;
+      }
+    } catch (e) {
+      print('[PaymentService] createSnapTransaction error: $e');
+    }
+    return null;
+  }
+
   /// Cek status transaksi via backend GET /api/payment/status/:orderId
-  static Future<Map<String, dynamic>?> checkPaymentStatus(String orderId) async {
+  static Future<Map<String, dynamic>?> checkPaymentStatus(
+      String orderId) async {
     try {
       final url = Uri.parse(ApiConfig.paymentStatusUrl(orderId));
       final response = await http.get(url).timeout(const Duration(seconds: 10));
@@ -93,6 +140,24 @@ class PaymentService {
       print('[PaymentService] checkPaymentStatus error: $e');
       return null;
     }
+  }
+
+  /// Mengecek status order kedai langsung ke Midtrans melalui backend.
+  static Future<Map<String, dynamic>?> checkKedaiOrderStatus(
+      String orderCode) async {
+    try {
+      final response = await http
+          .get(Uri.parse(ApiConfig.kedaiOrderCheckStatusUrl(orderCode)),
+              headers: _jsonHeaders())
+          .timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic> && response.statusCode == 200) {
+        return decoded;
+      }
+    } catch (e) {
+      print('[PaymentService] checkKedaiOrderStatus error: $e');
+    }
+    return null;
   }
 
   /// Simulasi webhook pembayaran berhasil (Settlement) untuk testing offline / simulator lokal

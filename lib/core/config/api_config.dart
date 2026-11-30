@@ -66,6 +66,7 @@ class ApiConfig {
       '$baseUrl/auth/reset-password-direct';
   static String get aiChatUrl => '$baseUrl/ai/chat';
   static String get paymentChargeUrl => '$baseUrl/payment/charge';
+  static String get paymentSnapUrl => '$baseUrl/payment/transaction';
   static String get paymentNotificationUrl => '$baseUrl/payment/notification';
   static String paymentStatusUrl(String orderId) =>
       '$baseUrl/payment/status/$orderId';
@@ -74,6 +75,8 @@ class ApiConfig {
   static String get kedaiOrdersUrl => '$baseUrl/kedai/orders';
   static String kedaiOrderPayUrl(String orderCode) =>
       '$baseUrl/kedai/orders/$orderCode/pay';
+  static String kedaiOrderCheckStatusUrl(String orderCode) =>
+      '$baseUrl/kedai/orders/$orderCode/check-status';
 
   static String get notificationsUrl => '$baseUrl/notifications';
   static String get notificationsReadAllUrl =>
