@@ -56,13 +56,17 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
     final response = await http
         .get(Uri.parse(ApiConfig.kedaiTablesUrl))
         .timeout(const Duration(seconds: 8));
-    if (response.statusCode != 200)
+    if (response.statusCode != 200) {
       throw Exception('Gagal memuat meja (HTTP ${response.statusCode})');
+    }
     final decoded = jsonDecode(response.body);
-    final rows = decoded is Map<String, dynamic> ? decoded['data'] : decoded;
+    final rows = decoded is Map<String, dynamic>
+        ? decoded['data'] ?? decoded['tables']
+        : decoded;
     if (rows is! List) return [];
     return rows
-        .map((item) => KedaiTable.fromJson(item as Map<String, dynamic>))
+        .whereType<Map<String, dynamic>>()
+        .map(KedaiTable.fromJson)
         .toList();
   }
 
@@ -86,9 +90,7 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
     // Kirim query ?category=kedai ke API agar backend dapat pra-filter
     final uri = Uri.parse(ApiConfig.couponsUrl)
         .replace(queryParameters: {'category': 'kedai'});
-    final response = await http
-        .get(uri)
-        .timeout(const Duration(seconds: 8));
+    final response = await http.get(uri).timeout(const Duration(seconds: 8));
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body) as List<dynamic>;
@@ -97,11 +99,10 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
           .where((coupon) => coupon.status.toLowerCase() == 'aktif')
           // Filter ulang di sisi klien: hanya kupon yang applicable untuk kedai
           .where((coupon) {
-            final scope = coupon.applicableTo.toLowerCase();
-            if (scope == 'all' || scope.isEmpty) return coupon.isForKedai;
-            return scope == 'kedai';
-          })
-          .toList();
+        final scope = coupon.applicableTo.toLowerCase();
+        if (scope == 'all' || scope.isEmpty) return coupon.isForKedai;
+        return scope == 'kedai';
+      }).toList();
     }
     throw Exception('Gagal memuat kupon (HTTP ${response.statusCode})');
   }
