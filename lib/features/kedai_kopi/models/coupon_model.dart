@@ -29,6 +29,28 @@ class CultureCoupon {
       targetMember.toLowerCase() == 'verified' ||
       targetMember.toLowerCase() == 'terverifikasi';
 
+  /// Kupon khusus Kedai Kopi (applicable_to == 'kedai' atau theme mengandung 'amber'/'kedai')
+  bool get isForKedai {
+    final scope = applicableTo.toLowerCase();
+    final t = theme.toLowerCase();
+    if (scope == 'all' || scope.isEmpty) {
+      // Jika scope 'all', cek tema sebagai tanda kedai
+      return t.contains('amber') || t.contains('kedai');
+    }
+    return scope == 'kedai';
+  }
+
+  /// Kupon khusus Agenda / Tiket (applicable_to == 'agenda' atau theme mengandung 'maroon'/'agenda')
+  bool get isForAgenda {
+    final scope = applicableTo.toLowerCase();
+    final t = theme.toLowerCase();
+    if (scope == 'all' || scope.isEmpty) {
+      // Jika scope 'all', cek tema sebagai tanda agenda
+      return t.contains('maroon') || t.contains('agenda');
+    }
+    return scope == 'agenda' || scope == 'ticket';
+  }
+
   bool isApplicableTo(String orderType) {
     final scope = applicableTo.toLowerCase();
     final normalized = orderType.toLowerCase() == 'ticket'
@@ -118,19 +140,59 @@ class CultureCoupon {
     return discount.clamp(0, maxDiscount);
   }
 
-  /// Mengambil seluruh kupon aktif dari backend
+  /// Mengambil kupon aktif dari backend.
+  ///
+  /// [orderType] bisa berupa `'agenda'` (tiket agenda) atau `'kedai'` (kedai kopi).
+  /// - Menambahkan query `?category=<orderType>` agar backend dapat pra-filter.
+  /// - Tetap melakukan filter ulang di client menggunakan [isForAgenda] / [isForKedai]
+  ///   sehingga kupon yang salah kategori tidak akan muncul meskipun backend
+  ///   mengembalikan data yang tidak terduga.
   static Future<List<CultureCoupon>> fetchAll({String? orderType}) async {
+    // Bangun URL dengan query parameter kategori jika tersedia
+    final uri = orderType != null && orderType.isNotEmpty
+        ? Uri.parse(ApiConfig.couponsUrl).replace(
+            queryParameters: {'category': orderType},
+          )
+        : Uri.parse(ApiConfig.couponsUrl);
+
     final response = await http
-        .get(Uri.parse(ApiConfig.couponsUrl))
+        .get(uri)
         .timeout(const Duration(seconds: 8));
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body) as List<dynamic>;
-      return data
+      final all = data
           .map((item) => CultureCoupon.fromJson(item as Map<String, dynamic>))
           .where((coupon) => coupon.status.toLowerCase() == 'aktif')
-          .where(
-              (coupon) => orderType == null || coupon.isApplicableTo(orderType))
+          .toList();
+
+      // Filter ulang di sisi klien sesuai orderType
+      if (orderType == null || orderType.isEmpty) {
+        return all;
+      }
+      final normalized = orderType.toLowerCase() == 'ticket'
+          ? 'agenda'
+          : orderType.toLowerCase();
+      if (normalized == 'agenda') {
+        // Tampilkan hanya kupon yang berlaku untuk agenda
+        // (scope 'all' dengan tema maroon/agenda juga diterima)
+        return all.where((c) {
+          final scope = c.applicableTo.toLowerCase();
+          if (scope == 'all' || scope.isEmpty) return c.isForAgenda;
+          return scope == 'agenda' || scope == 'ticket';
+        }).toList();
+      } else if (normalized == 'kedai') {
+        // Tampilkan hanya kupon yang berlaku untuk kedai
+        // (scope 'all' dengan tema amber/kedai juga diterima)
+        return all.where((c) {
+          final scope = c.applicableTo.toLowerCase();
+          if (scope == 'all' || scope.isEmpty) return c.isForKedai;
+          return scope == 'kedai';
+        }).toList();
+      }
+      // Fallback: filter via isApplicableTo
+      return all
+          .where((coupon) => coupon.isApplicableTo(orderType))
           .toList();
     }
     return [];
