@@ -9,6 +9,7 @@ class PresaleTierModel {
   final int price;
   final int quota;
   final int sold;
+  final int? _remaining;
   final bool isActive;
   final bool isSoldout;
   final bool isCurrentActive;
@@ -21,13 +22,14 @@ class PresaleTierModel {
     required this.price,
     required this.quota,
     required this.sold,
+    int? remaining,
     required this.isActive,
     required this.isSoldout,
     required this.isCurrentActive,
-  });
+  }) : _remaining = remaining;
 
   /// Sisa kuota tiket yang tersedia.
-  int get remainingQuota => (quota - sold).clamp(0, quota);
+  int get remainingQuota => _remaining ?? (quota - sold).clamp(0, quota);
 
   /// Harga dalam format Rupiah, atau "Gratis" jika 0.
   String get formattedPrice {
@@ -62,21 +64,27 @@ class PresaleTierModel {
   factory PresaleTierModel.fromJson(Map<String, dynamic> json) {
     final soldVal = _parseInt(json['sold']);
     final quotaVal = _parseInt(json['quota']);
+    final remainingVal = json['remaining'] != null
+        ? _parseInt(json['remaining'])
+        : (json['available_quota'] != null
+            ? _parseInt(json['available_quota'])
+            : (quotaVal - soldVal).clamp(0, quotaVal));
     final bool isSoldoutVal = json['is_soldout'] != null
         ? _parseBool(json['is_soldout'])
-        : (quotaVal > 0 && soldVal >= quotaVal);
+        : (remainingVal <= 0);
 
     return PresaleTierModel(
       id: _parseInt(json['id']),
       eventId: _parseInt(json['event_id']),
-      tierName: json['tier_name']?.toString() ?? '',
+      tierName: (json['name'] ?? json['tier_name'])?.toString() ?? 'Presale 1',
       tierOrder: _parseInt(json['tier_order'], 1),
       price: _parseInt(json['price']),
       quota: quotaVal,
       sold: soldVal,
-      isActive: _parseBool(json['is_active'], true),
+      remaining: remainingVal,
+      isActive: _parseBool(json['is_active'], remainingVal > 0),
       isSoldout: isSoldoutVal,
-      isCurrentActive: _parseBool(json['is_current_active']),
+      isCurrentActive: _parseBool(json['is_current_active'], remainingVal > 0),
     );
   }
 

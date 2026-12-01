@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:mobile_app/features/agenda/models/presale_tier_model.dart';
+import 'package:mobile_app/features/agenda/repositories/agenda_repository.dart';
 import 'package:mobile_app/features/agenda/repositories/presale_repository.dart';
 import 'package:mobile_app/features/booking_payment/models/payment_model.dart';
 import 'package:mobile_app/features/booking_payment/repositories/booking_payment_repository.dart';
@@ -88,13 +89,12 @@ class BookingCheckoutViewModel extends ChangeNotifier {
     return false;
   }
 
-  /// Kuota maksimal yang dapat dibeli oleh pengguna (maksimal 5 atau sisa kuota tier aktif)
+  /// Kuota maksimal yang dapat dibeli oleh pengguna sesuai sisa kuota tier aktif
   int get maxAllowedQuantity {
     if (isSoldOut) return 0;
     if (_isPresaleMode && _selectedPresaleTier != null) {
       final rem = _selectedPresaleTier!.remainingQuota;
-      if (rem <= 0) return 0;
-      return rem < 5 ? rem : 5;
+      return rem > 0 ? rem : 0;
     }
     return 5;
   }
@@ -159,41 +159,40 @@ class BookingCheckoutViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final tiers = await presaleRepository.getPresaleTiers(eventId);
+      List<PresaleTierModel> tiers = [];
+      try {
+        final event = await AgendaRepositoryImpl().getEventById(eventId);
+        if (event != null && event.presaleTiers.isNotEmpty) {
+          tiers = event.presaleTiers;
+        }
+      } catch (_) {}
+
+      if (tiers.isEmpty) {
+        tiers = await presaleRepository.getPresaleTiers(eventId);
+      }
+
       _presaleTiers = tiers;
       _isPresaleMode = tiers.isNotEmpty;
 
       if (tiers.isNotEmpty) {
-        // Cari tier aktif berurutan:
-        // 1. Yang ditandai isCurrentActive && !isSoldout && remainingQuota > 0
-        // 2. Fallback ke tier pertama berurutan yang belum sold out (remainingQuota > 0)
-        PresaleTierModel? active;
-        final activeMatches = tiers.where(
-          (t) => t.isCurrentActive && !t.isSoldout && t.remainingQuota > 0,
+        // Cari tier pertama berurutan (Presale 1 -> Presale 2 -> Reguler) yang masih memiliki sisa kuota > 0
+        final availableMatches = tiers.where(
+          (t) => t.remainingQuota > 0,
         ).toList();
-
-        if (activeMatches.isNotEmpty) {
-          active = activeMatches.first;
-        } else {
-          final availableMatches = tiers.where(
-            (t) => !t.isSoldout && t.remainingQuota > 0,
-          ).toList();
-          if (availableMatches.isNotEmpty) {
-            active = availableMatches.first;
-          }
-        }
+        final PresaleTierModel? active =
+            availableMatches.isNotEmpty ? availableMatches.first : null;
 
         _selectedPresaleTier = active;
 
-        // Validasi dan sesuaikan jumlah tiket berdasarkan sisa kuota tier aktif
-        if (active == null) {
+        // Set jumlah tiket awal otomatis menjadi 1 jika activeTier.remaining > 0, dan 0 jika habis
+        if (active == null || active.remainingQuota <= 0) {
           _ticketQuantity = 0;
         } else {
-          final maxQty = active.remainingQuota < 5 ? active.remainingQuota : 5;
-          if (_ticketQuantity > maxQty) {
-            _ticketQuantity = maxQty;
-          } else if (_ticketQuantity <= 0 && maxQty > 0) {
+          final maxQty = active.remainingQuota;
+          if (_ticketQuantity <= 0) {
             _ticketQuantity = 1;
+          } else if (_ticketQuantity > maxQty) {
+            _ticketQuantity = maxQty;
           }
         }
       }
@@ -222,15 +221,18 @@ class BookingCheckoutViewModel extends ChangeNotifier {
     String? couponCode,
     dynamic userId,
   }) async {
+    if (_isSubmitting) return null;
+    _isSubmitting = true;
+    notifyListeners();
+
     if (isSoldOut || _ticketQuantity <= 0) {
+      _isSubmitting = false;
+      notifyListeners();
       return {
         'error': 'Tiket sudah habis (Sold Out).',
         'quota_exceeded': true,
       };
     }
-
-    _isSubmitting = true;
-    notifyListeners();
 
     final orderId = 'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}';
     final isQris = _selectedPaymentMethod == CheckoutPaymentMethod.qris;
@@ -262,9 +264,14 @@ class BookingCheckoutViewModel extends ChangeNotifier {
         ? 'Tiket ${_selectedPresaleTier!.tierName}: $eventTitle'
         : 'Tiket: $eventTitle';
 
+    final unitPrice = _isPresaleMode && _selectedPresaleTier != null
+        ? _selectedPresaleTier!.price
+        : (totalAmount ~/ _ticketQuantity);
+    final calculatedGrossAmount = unitPrice * _ticketQuantity;
+
     final result = await repository.createCharge(
       orderId: orderId,
-      grossAmount: totalAmount,
+      grossAmount: calculatedGrossAmount,
       customerName: customerName,
       customerEmail: customerEmail,
       customerPhone: customerPhone,
@@ -276,7 +283,7 @@ class BookingCheckoutViewModel extends ChangeNotifier {
         {
           'id': eventId?.toString() ?? 'TKT',
           'name': ticketItemName,
-          'price': totalAmount ~/ _ticketQuantity,
+          'price': unitPrice,
           'quantity': _ticketQuantity,
         }
       ],

@@ -9,6 +9,9 @@ abstract class AgendaRepository {
   /// Mengambil daftar semua agenda dari backend
   Future<List<EventModel>> getEvents();
 
+  /// Mengambil detail satu agenda/event berdasarkan ID
+  Future<EventModel?> getEventById(int eventId);
+
   /// Memesan tiket agenda langsung ke backend (POST /api/events/:id/book)
   Future<bool> bookEvent({
     required dynamic eventId,
@@ -71,6 +74,40 @@ class AgendaRepositoryImpl implements AgendaRepository {
     } else {
       throw Exception('Gagal memuat agenda (HTTP ${response.statusCode})');
     }
+  }
+
+  @override
+  Future<EventModel?> getEventById(int eventId) async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse('${ApiConfig.eventsUrl}/$eventId'),
+            headers: {'Cache-Control': 'no-cache'},
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final dynamic decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final rawEvent = decoded['data'] is Map<String, dynamic>
+              ? decoded['data'] as Map<String, dynamic>
+              : decoded;
+          return EventModel.fromJson(rawEvent);
+        }
+      }
+    } catch (_) {}
+
+    // Fallback: cari dari daftar event jika endpoint detail gagal/404
+    try {
+      final events = await getEvents();
+      for (final ev in events) {
+        if (ev.id?.toString() == eventId.toString()) {
+          return ev;
+        }
+      }
+    } catch (_) {}
+
+    return null;
   }
 
   @override

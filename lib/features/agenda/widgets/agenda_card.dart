@@ -17,6 +17,7 @@ class AgendaCard extends StatelessWidget {
   final String? imageFallback;
   final bool isSoldOut;
   final String? currentTierName;
+  final VoidCallback? onBookingCompleted;
 
   const AgendaCard({
     super.key,
@@ -32,6 +33,7 @@ class AgendaCard extends StatelessWidget {
     this.imageFallback,
     this.isSoldOut = false,
     this.currentTierName,
+    this.onBookingCompleted,
   });
 
   @override
@@ -238,57 +240,37 @@ class AgendaCard extends StatelessWidget {
                       ],
                     ),
                     ElevatedButton(
-                      onPressed: () {
-                        if (isSoldOut) {
-                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              backgroundColor: const Color(0xFFDC2626),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              content: Text(
-                                'Tiket sudah habis atau Sold Out',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12,
+                      onPressed: isSoldOut
+                          ? null
+                          : () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => BookingCheckoutView(
+                                    eventId: eventId,
+                                    eventTitle: title,
+                                    category: category,
+                                    time: time,
+                                    location: location,
+                                    basePrice: price,
+                                    eventImage: image,
+                                    eventImageFallback: imageFallback,
+                                  ),
                                 ),
-                              ),
-                              duration: const Duration(seconds: 2),
-                            ),
-                          );
-                          return;
-                        }
-
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => BookingCheckoutView(
-                              eventId: eventId,
-                              eventTitle: title,
-                              category: category,
-                              time: time,
-                              location: location,
-                              basePrice: price,
-                              eventImage: image,
-                              eventImageFallback: imageFallback,
-                            ),
-                          ),
-                        );
-                      },
+                              );
+                              onBookingCompleted?.call();
+                            },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: isSoldOut
-                            ? Colors.grey.shade400
-                            : AppColors.maroon,
+                        backgroundColor: AppColors.maroon,
+                        disabledBackgroundColor: Colors.grey.shade400,
                         foregroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8)),
                       ),
                       child: Text(
-                        isSoldOut ? 'SOLD OUT' : 'PESAN TIKET',
+                        isSoldOut ? 'HABIS / SOLD OUT' : 'PESAN TIKET',
                         style: GoogleFonts.plusJakartaSans(
                             fontSize: 10.5, fontWeight: FontWeight.bold),
                       ),

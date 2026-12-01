@@ -445,6 +445,8 @@ class _AgendaViewState extends State<AgendaView> {
                           imageFallback: event.imageFallback,
                           isSoldOut: event.isSoldOut,
                           currentTierName: event.currentTierName,
+                          onBookingCompleted: () =>
+                              _viewModel.fetchEvents(silent: true),
                         ),
                         const SizedBox(height: 16),
                       ],

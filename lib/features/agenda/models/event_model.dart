@@ -30,12 +30,11 @@ class EventModel {
   final String? organizerEmail;
   final String? description;
 
-  /// Status apakah tiket agenda telah habis / penuh (dari presale tiers atau kuota umum)
+  /// Status apakah tiket agenda telah habis / penuh (berdasarkan kuota aktual & tier aktif)
   bool get isSoldOut =>
+      remainingSeats <= 0 ||
       allSoldOut ||
-      (quota > 0 ? bookedCount >= quota : !isAvailable) ||
-      status == 'Tiket Penuh' ||
-      status == 'Penuh';
+      (presaleTiers.isNotEmpty && (currentTierName == null || currentTierName!.isEmpty));
 
   EventModel({
     this.id,
@@ -285,51 +284,135 @@ class EventModel {
     final location = json['location']?.toString() ?? 'Pendopo Utama RBR';
 
     // Memetakan field price secara akurat (tidak otomatis tertulis "Gratis" jika > 0)
-    final priceInt = parsePrice(json['price'] ?? json['harga']);
-    final priceDbl = priceInt.toDouble();
-    final formatted = formatRupiah(priceInt);
+    int priceInt = parsePrice(json['price'] ?? json['harga']);
 
     final quota = int.tryParse(json['quota']?.toString() ?? '') ?? 50;
-    final bookedCount = int.tryParse(json['booked_count']?.toString() ?? '') ??
-        (int.tryParse(json['sold']?.toString() ?? '') ?? 0);
+    final bookedCount = int.tryParse(json['total_sold']?.toString() ?? '') ??
+        int.tryParse(json['booked_count']?.toString() ?? '') ??
+        int.tryParse(json['sold']?.toString() ?? '') ??
+        0;
     final sold = bookedCount;
     final status = json['status']?.toString() ?? 'Tiket Tersedia';
 
     List<PresaleTierModel> parsedTiers = const [];
-    if (json['presale_tiers'] is List) {
+    final rawTiers = json['tiers'] ?? json['presale_tiers'];
+    if (rawTiers is List) {
       try {
-        parsedTiers = (json['presale_tiers'] as List)
+        parsedTiers = rawTiers
             .map((t) => PresaleTierModel.fromJson(t as Map<String, dynamic>))
-            .toList();
+            .toList()
+          ..sort((a, b) => a.tierOrder.compareTo(b.tierOrder));
       } catch (_) {}
     }
 
-    final rawAllSoldOut = json['all_soldout'] ??
-        json['is_soldout'] ??
-        json['allSoldOut'] ??
-        json['is_sold_out'];
-    bool parsedAllSoldOut = rawAllSoldOut == true ||
-        rawAllSoldOut.toString() == '1' ||
-        rawAllSoldOut.toString().toLowerCase() == 'true';
+    if (parsedTiers.isEmpty && quota > 0) {
+      int qP1 = 0;
+      int qP2 = 0;
+      int qReg = 0;
+      if (quota == 1) {
+        qP1 = 1;
+      } else if (quota == 2) {
+        qP1 = 1;
+        qP2 = 1;
+      } else {
+        qP1 = math.max(1, (quota * 0.25).floor());
+        qP2 = math.max(1, (quota * 0.35).floor());
+        qReg = math.max(1, quota - qP1 - qP2);
+        if (qP1 + qP2 + qReg > quota) {
+          qP2 = math.max(0, quota - qP1 - qReg);
+        }
+      }
+      final soldP1 = math.min(bookedCount, qP1);
+      final remP1 = qP1 - soldP1;
+      final soldP2 = math.min(math.max(0, bookedCount - qP1), qP2);
+      final remP2 = qP2 - soldP2;
+      final soldReg = math.min(math.max(0, bookedCount - qP1 - qP2), qReg);
+      final remReg = qReg - soldReg;
 
-    if (!parsedAllSoldOut && parsedTiers.isNotEmpty) {
-      final activeTiers = parsedTiers.where((t) => t.isActive);
-      if (activeTiers.isNotEmpty && activeTiers.every((t) => t.isSoldout)) {
-        parsedAllSoldOut = true;
+      final activeIdx = remP1 > 0 ? 1 : (remP2 > 0 ? 2 : (remReg > 0 ? 3 : 0));
+      parsedTiers = [
+        PresaleTierModel(
+          id: 0,
+          eventId: int.tryParse(json['id']?.toString() ?? '') ?? 0,
+          tierName: 'Presale 1',
+          tierOrder: 1,
+          price: (priceInt * 0.7).round(),
+          quota: qP1,
+          sold: soldP1,
+          remaining: remP1,
+          isActive: activeIdx == 1,
+          isSoldout: remP1 <= 0,
+          isCurrentActive: activeIdx == 1,
+        ),
+        PresaleTierModel(
+          id: 0,
+          eventId: int.tryParse(json['id']?.toString() ?? '') ?? 0,
+          tierName: 'Presale 2',
+          tierOrder: 2,
+          price: (priceInt * 0.85).round(),
+          quota: qP2,
+          sold: soldP2,
+          remaining: remP2,
+          isActive: activeIdx == 2,
+          isSoldout: remP2 <= 0,
+          isCurrentActive: activeIdx == 2,
+        ),
+        PresaleTierModel(
+          id: 0,
+          eventId: int.tryParse(json['id']?.toString() ?? '') ?? 0,
+          tierName: 'Reguler',
+          tierOrder: 3,
+          price: priceInt,
+          quota: qReg,
+          sold: soldReg,
+          remaining: remReg,
+          isActive: activeIdx == 3,
+          isSoldout: remReg <= 0,
+          isCurrentActive: activeIdx == 3,
+        ),
+      ];
+    }
+
+    final rawActiveTier = json['active_tier'];
+    String? currentTier = json['current_tier_name']?.toString();
+    int? activeTierPrice;
+
+    final activeTierModel = parsedTiers.cast<PresaleTierModel?>().firstWhere(
+          (t) => t != null && t.remainingQuota > 0,
+          orElse: () => null,
+        );
+
+    if (rawActiveTier is Map) {
+      currentTier ??= (rawActiveTier['name'] ?? rawActiveTier['tier_name'])?.toString();
+      if (rawActiveTier['price'] != null) {
+        activeTierPrice = parsePrice(rawActiveTier['price']);
       }
     }
 
-    String? currentTier = json['current_tier_name']?.toString() ??
-        (json['active_tier'] is Map
-            ? json['active_tier']['tier_name']?.toString()
-            : null);
-
-    if (currentTier == null && parsedTiers.isNotEmpty) {
-      final activeUnsold = parsedTiers.where((t) => t.isActive && !t.isSoldout).toList();
-      if (activeUnsold.isNotEmpty) {
-        currentTier = activeUnsold.first.tierName;
-      }
+    if (activeTierModel != null) {
+      currentTier ??= activeTierModel.tierName;
+      activeTierPrice ??= activeTierModel.price;
     }
+
+    if (activeTierPrice != null) {
+      priceInt = activeTierPrice;
+    }
+
+    final priceDbl = priceInt.toDouble();
+    final formatted = formatRupiah(priceInt);
+
+    int parsedRemainingQuota;
+    if (json['remaining_quota'] != null) {
+      parsedRemainingQuota =
+          int.tryParse(json['remaining_quota'].toString()) ?? 0;
+    } else if (json['available_quota'] != null) {
+      parsedRemainingQuota =
+          int.tryParse(json['available_quota'].toString()) ?? 0;
+    } else {
+      parsedRemainingQuota = math.max(0, quota - bookedCount);
+    }
+
+    final bool parsedAllSoldOut = parsedRemainingQuota <= 0 || activeTierModel == null;
 
     final rawIsAvailable = json['is_available'];
     final bool isAvailable;
@@ -372,6 +455,10 @@ class EventModel {
       sold: sold,
       bookedCount: bookedCount,
       isAvailable: isAvailable,
+      remainingSeats: parsedRemainingQuota,
+      seats: parsedAllSoldOut || parsedRemainingQuota <= 0
+          ? 'Tiket Penuh'
+          : 'Sisa $parsedRemainingQuota Kursi',
       status: status,
       image: resolvedImage,
       bannerImage: resolvedImage,
