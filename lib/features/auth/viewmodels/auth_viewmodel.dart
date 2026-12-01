@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mobile_app/core/services/user_session.dart';
+import 'package:mobile_app/core/utils/session_storage.dart';
 import 'package:mobile_app/features/auth/models/auth_user_model.dart';
 import 'package:mobile_app/features/auth/repositories/auth_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,16 +47,15 @@ class AuthViewModel extends ChangeNotifier {
   static const String _authTokenKey = 'auth_token';
   static const String _authUserKey = 'auth_user';
 
-  /// Simpan token dan data user ke SharedPreferences untuk auto-login
+  /// Simpan token dan data user ke SessionStorage untuk auto-login dalam sesi tab/aplikasi
   Future<void> _saveAuthSession(AuthUser? user, String? token) async {
     if (user == null) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
       final effectiveToken = (token != null && token.isNotEmpty)
           ? token
           : (user.token ?? '');
       if (effectiveToken.isNotEmpty) {
-        await prefs.setString(_authTokenKey, effectiveToken);
+        SessionStorage.setItem(_authTokenKey, effectiveToken);
       }
       final userMap = user.rawUser ??
           <String, dynamic>{
@@ -66,18 +66,23 @@ class AuthViewModel extends ChangeNotifier {
             if (user.photoUrl != null) 'photoUrl': user.photoUrl,
             if (user.googleId != null) 'googleId': user.googleId,
           };
-      await prefs.setString(_authUserKey, jsonEncode(userMap));
+      SessionStorage.setItem(_authUserKey, jsonEncode(userMap));
     } catch (e) {
       debugPrint('[AuthViewModel] Gagal menyimpan sesi auto-login: $e');
     }
   }
 
-  /// Cek sesi tersimpan di SharedPreferences dan pulihkan state login
+  /// Cek sesi tersimpan di SessionStorage dan pulihkan state login
   Future<bool> tryAutoLogin() async {
     try {
+      // Bersihkan sisa key lama di SharedPreferences (localStorage) agar tidak nyangkut
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString(_authTokenKey);
-      final userJson = prefs.getString(_authUserKey);
+      await prefs.remove(_authTokenKey);
+      await prefs.remove(_authUserKey);
+      await prefs.remove('last_nav_index');
+
+      final token = SessionStorage.getItem(_authTokenKey);
+      final userJson = SessionStorage.getItem(_authUserKey);
 
       if (token == null || token.isEmpty || userJson == null || userJson.isEmpty) {
         return false;
@@ -111,6 +116,10 @@ class AuthViewModel extends ChangeNotifier {
   Future<void> logout() async {
     _currentUser = null;
     try {
+      SessionStorage.removeItem(_authTokenKey);
+      SessionStorage.removeItem(_authUserKey);
+      SessionStorage.removeItem('last_nav_index');
+
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_authTokenKey);
       await prefs.remove(_authUserKey);

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile_app/core/di/injection.dart';
 import 'package:mobile_app/core/theme/colors.dart';
+import 'package:mobile_app/core/utils/session_storage.dart';
 import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/features/agenda/views/agenda_view.dart';
 import 'package:mobile_app/features/home/viewmodels/home_viewmodel.dart';
@@ -51,10 +51,10 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  Future<void> _restoreLastNavIndex() async {
+  void _restoreLastNavIndex() {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedIndex = prefs.getInt(_lastNavIndexKey) ?? 0;
+      final raw = SessionStorage.getItem(_lastNavIndexKey);
+      final savedIndex = int.tryParse(raw ?? '') ?? 0;
       final safeIndex = (savedIndex >= 0 && savedIndex <= 4) ? savedIndex : 0;
       if (mounted && safeIndex != _viewModel.selectedTabIndex) {
         _viewModel.setTabIndex(safeIndex);
@@ -66,11 +66,11 @@ class _MainScreenState extends State<MainScreen> {
 
   void _onSelectTab(int index) {
     _viewModel.setTabIndex(index);
-    SharedPreferences.getInstance().then((prefs) {
-      prefs.setInt(_lastNavIndexKey, index);
-    }).catchError((e) {
+    try {
+      SessionStorage.setItem(_lastNavIndexKey, index.toString());
+    } catch (e) {
       debugPrint('[MainScreen] Gagal menyimpan last_nav_index: $e');
-    });
+    }
   }
 
   @override
