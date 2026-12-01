@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/features/auth/models/auth_user_model.dart';
 import 'package:mobile_app/features/auth/repositories/auth_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// ViewModel untuk mengelola state dan alur bisnis autentikasi (Login, Register, Google Sign-In, Forgot Password)
 class AuthViewModel extends ChangeNotifier {
@@ -40,6 +43,85 @@ class AuthViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const String _authTokenKey = 'auth_token';
+  static const String _authUserKey = 'auth_user';
+
+  /// Simpan token dan data user ke SharedPreferences untuk auto-login
+  Future<void> _saveAuthSession(AuthUser? user, String? token) async {
+    if (user == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final effectiveToken = (token != null && token.isNotEmpty)
+          ? token
+          : (user.token ?? '');
+      if (effectiveToken.isNotEmpty) {
+        await prefs.setString(_authTokenKey, effectiveToken);
+      }
+      final userMap = user.rawUser ??
+          <String, dynamic>{
+            if (user.id != null) 'id': user.id,
+            'name': user.name,
+            'email': user.email,
+            if (user.phone != null) 'phone': user.phone,
+            if (user.photoUrl != null) 'photoUrl': user.photoUrl,
+            if (user.googleId != null) 'googleId': user.googleId,
+          };
+      await prefs.setString(_authUserKey, jsonEncode(userMap));
+    } catch (e) {
+      debugPrint('[AuthViewModel] Gagal menyimpan sesi auto-login: $e');
+    }
+  }
+
+  /// Cek sesi tersimpan di SharedPreferences dan pulihkan state login
+  Future<bool> tryAutoLogin() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_authTokenKey);
+      final userJson = prefs.getString(_authUserKey);
+
+      if (token == null || token.isEmpty || userJson == null || userJson.isEmpty) {
+        return false;
+      }
+
+      final decoded = jsonDecode(userJson);
+      if (decoded is! Map<String, dynamic>) {
+        return false;
+      }
+
+      final restoredUser = AuthUser.fromJson(decoded, token: token);
+      _currentUser = restoredUser;
+
+      await UserSession.instance.setUser(
+        name: restoredUser.name,
+        email: restoredUser.email,
+        photoUrl: restoredUser.photoUrl,
+        token: token,
+        rawUser: decoded,
+      );
+
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('[AuthViewModel] Gagal memulihkan sesi auto-login: $e');
+      return false;
+    }
+  }
+
+  /// Hapus sesi auto-login saat logout
+  Future<void> logout() async {
+    _currentUser = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_authTokenKey);
+      await prefs.remove(_authUserKey);
+      await prefs.remove('last_nav_index');
+    } catch (e) {
+      debugPrint('[AuthViewModel] Gagal menghapus sesi auto-login: $e');
+    }
+    await UserSession.instance.clearSession();
+    notifyListeners();
+  }
+
   /// Eksekusi alur login email & password
   Future<bool> login(String email, String password) async {
     _isLoading = true;
@@ -52,6 +134,7 @@ class AuthViewModel extends ChangeNotifier {
         password: password,
       );
       _currentUser = response.user;
+      await _saveAuthSession(response.user, response.token);
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
@@ -81,6 +164,7 @@ class AuthViewModel extends ChangeNotifier {
         password: password,
       );
       _currentUser = response.user;
+      await _saveAuthSession(response.user, response.token);
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
@@ -120,6 +204,7 @@ class AuthViewModel extends ChangeNotifier {
           googleId: googleUser.id,
         );
         _currentUser = response.user;
+        await _saveAuthSession(response.user, response.token);
         return true;
       }
       return false;
