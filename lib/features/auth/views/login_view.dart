@@ -110,7 +110,10 @@ class _LoginViewState extends State<LoginView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        const AuthHeaderWidget(),
+                        const Hero(
+                          tag: 'rbr-brand-logo',
+                          child: AuthHeaderWidget(),
+                        ),
                         const SizedBox(height: 24),
 
                         // Form Validator untuk Email & Password

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_app/core/di/injection.dart';
+import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/core/theme/colors.dart';
-import 'package:mobile_app/core/utils/session_storage.dart';
 import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/features/agenda/views/agenda_view.dart';
 import 'package:mobile_app/features/home/viewmodels/home_viewmodel.dart';
@@ -38,8 +38,6 @@ class _MainScreenState extends State<MainScreen> {
         const ProfilView(),
       ];
 
-  static const String _lastNavIndexKey = 'last_nav_index';
-
   @override
   void initState() {
     super.initState();
@@ -52,25 +50,16 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _restoreLastNavIndex() {
-    try {
-      final raw = SessionStorage.getItem(_lastNavIndexKey);
-      final savedIndex = int.tryParse(raw ?? '') ?? 0;
-      final safeIndex = (savedIndex >= 0 && savedIndex <= 4) ? savedIndex : 0;
-      if (mounted && safeIndex != _viewModel.selectedTabIndex) {
-        _viewModel.setTabIndex(safeIndex);
-      }
-    } catch (e) {
-      debugPrint('[MainScreen] Gagal memulihkan last_nav_index: $e');
+    final savedIndex = UserSession.instance.lastTabIndex;
+    final safeIndex = (savedIndex >= 0 && savedIndex <= 4) ? savedIndex : 0;
+    if (mounted && safeIndex != _viewModel.selectedTabIndex) {
+      _viewModel.setTabIndex(safeIndex);
     }
   }
 
   void _onSelectTab(int index) {
     _viewModel.setTabIndex(index);
-    try {
-      SessionStorage.setItem(_lastNavIndexKey, index.toString());
-    } catch (e) {
-      debugPrint('[MainScreen] Gagal menyimpan last_nav_index: $e');
-    }
+    UserSession.instance.setLastTabIndex(index);
   }
 
   @override

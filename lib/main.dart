@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mobile_app/core/services/user_session.dart';
-import 'package:mobile_app/features/auth/viewmodels/auth_viewmodel.dart';
 import 'package:mobile_app/features/auth/views/welcome_view.dart';
 import 'package:mobile_app/features/home/views/main_screen.dart';
 
@@ -33,8 +32,7 @@ void main() async {
     debugPrint('[dotenv] Load notice: $e');
   }
   await UserSession.instance.init();
-  final authViewModel = AuthViewModel();
-  final isLoggedIn = await authViewModel.tryAutoLogin();
+  final isLoggedIn = UserSession.instance.isLoggedIn;
   runApp(MyApp(isLoggedIn: isLoggedIn));
 }
 
