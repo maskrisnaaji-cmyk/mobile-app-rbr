@@ -2,15 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/di/injection.dart';
 import 'package:mobile_app/core/theme/colors.dart';
+import 'package:mobile_app/features/home/models/home_model.dart';
 import 'package:mobile_app/features/home/viewmodels/home_viewmodel.dart';
-import 'package:mobile_app/features/home/widgets/home_banner_card.dart';
-import 'package:mobile_app/features/home/widgets/home_header_bar.dart';
-import 'package:mobile_app/features/home/widgets/home_popular_book_card.dart';
-import 'package:mobile_app/features/home/widgets/home_quick_access_grid.dart';
-import 'package:mobile_app/features/home/widgets/home_quote_card.dart';
-import 'package:mobile_app/features/home/widgets/home_upcoming_agenda_card.dart';
 import 'package:mobile_app/features/notification/viewmodels/notification_viewmodel.dart';
 import 'package:mobile_app/features/notification/views/notification_view.dart';
+import 'package:mobile_app/features/profil/views/tentang_view.dart';
 
 class BerandaView extends StatefulWidget {
   final Function(int)? onNavigateTab;
@@ -31,6 +27,8 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
   final NotificationViewModel _notificationViewModel = NotificationViewModel.instance;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  final PageController _bannerController = PageController();
+  int _currentBannerIndex = 0;
 
   @override
   void initState() {
@@ -52,6 +50,7 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _bannerController.dispose();
     super.dispose();
   }
 
@@ -67,26 +66,167 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header Bar Beranda
-              ListenableBuilder(
-                listenable: _notificationViewModel,
-                builder: (context, _) {
-                  return HomeHeaderBar(
-                    userName: _viewModel.userName,
-                    userInitials: _viewModel.userInitials,
-                    onProfileTap: () => widget.onNavigateTab?.call(4),
-                    onSearchTap: () => _searchFocusNode.requestFocus(),
-                    notificationCount: _notificationViewModel.unreadCount,
-                    onNotificationTap: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const NotificationView(),
-                        ),
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                  child: ListenableBuilder(
+                    listenable: _notificationViewModel,
+                    builder: (context, _) {
+                      return Row(
+                        children: [
+                          // Kiri: Lingkaran Deep Maroon + Judul & Subjudul
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF58131B),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFFD8B25A)
+                                    .withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.home_outlined,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Beranda',
+                                  style: GoogleFonts.notoSerif(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF2B211E),
+                                  ),
+                                ),
+                                Text(
+                                  'RUMAH BUDAYA RATNA',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.6,
+                                    color: const Color(0xFF6B5E57),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+
+                          // Kanan: Pill Profil + Tombol Notifikasi
+                          Flexible(
+                            child: GestureDetector(
+                              onTap: () => widget.onNavigateTab?.call(4),
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFAF6F0),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: const Color(0xFFE8DFD3),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 24,
+                                      height: 24,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF58131B),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: const Color(0xFFD8B25A)
+                                              .withValues(alpha: 0.5),
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        _viewModel.userInitials,
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        _viewModel.userName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF2B211E),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const NotificationView(),
+                                ),
+                              );
+                              _notificationViewModel.fetchNotifications();
+                            },
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFFDF9),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFFE8DFD3),
+                                ),
+                              ),
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.notifications_none_rounded,
+                                    size: 18,
+                                    color: Color(0xFF2B211E),
+                                  ),
+                                  if (_notificationViewModel.unreadCount > 0)
+                                    Positioned(
+                                      top: 8,
+                                      right: 9,
+                                      child: Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFC69B2B),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       );
-                      _notificationViewModel.fetchNotifications();
                     },
-                  );
-                },
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
 
@@ -94,9 +234,9 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
+                  color: const Color(0xFFFFFDF9),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE8DFD3)),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.02),
@@ -277,12 +417,12 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
                   ),
                 const SizedBox(height: 20),
               ] else ...[
-                // Banner Hero Utama
-                HomeBannerCard(bannerData: _viewModel.bannerData),
+                // Banner Hero Utama (Carousel 3 Slide)
+                _buildHeroBannerCarousel(),
                 const SizedBox(height: 20),
 
                 // Akses Cepat Grid
-                HomeQuickAccessGrid(onNavigateTab: widget.onNavigateTab),
+                _buildQuickAccessSection(),
                 const SizedBox(height: 24),
 
                 // Koleksi Populer
@@ -319,7 +459,7 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
                       final isLast = book == _viewModel.popularBooks.last;
                       return Padding(
                         padding: EdgeInsets.only(right: isLast ? 0 : 12),
-                        child: HomePopularBookCard(book: book),
+                        child: _buildPopularBookCard(book),
                       );
                     }).toList(),
                   ),
@@ -352,23 +492,622 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
                   ],
                 ),
                 const SizedBox(height: 12),
-                HomeUpcomingAgendaCard(
-                  agenda: _viewModel.upcomingAgenda,
-                  onReserveTap: () => widget.onNavigateTab?.call(3),
-                ),
+                _buildUpcomingAgendaCard(_viewModel.upcomingAgenda),
                 const SizedBox(height: 20),
 
                 // Quote Card
-                HomeQuoteCard(
-                  quote: _viewModel.quote.isNotEmpty
+                _buildQuoteCard(
+                  _viewModel.quote.isNotEmpty
                       ? _viewModel.quote
                       : ' Selalu terbuka berbagi makanan, tempat tinggal, atau bantuan kepada siapa saja dengan prinsip kesederhanaan.',
                 ),
+                const SizedBox(height: 24),
               ],
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildHeroBannerCarousel() {
+    const slides = [
+      (
+        title: 'Rumah Budaya Ratna',
+        subtitle:
+            'Ruang temu seni, pemikiran, dan rasa di tengah kehangatan tradisi Jawa.',
+        image: 'assets/images/welcome_rbr.jpg',
+      ),
+      (
+        title: 'Seduhan Kopi Nusantara',
+        subtitle:
+            'Nikmati racikan kopi sangrai tradisional di beranda pendopo yang teduh.',
+        image: 'assets/images/wedang_uwuh.jpg',
+      ),
+      (
+        title: 'Pustaka Sastra & Arsip',
+        subtitle:
+            'Ribuan koleksi buku sastra Indonesia dan manuskrip budaya siap dibaca.',
+        image: 'assets/images/ruang_literasi.jpg',
+      ),
+    ];
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 216),
+      height: 216,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: const Color(0xFF58131B),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: const Color(0xFFD8B25A).withValues(alpha: 0.45),
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: _bannerController,
+              itemCount: slides.length,
+              onPageChanged: (index) {
+                setState(() {
+                  _currentBannerIndex = index;
+                });
+              },
+              itemBuilder: (context, index) {
+                final slide = slides[index];
+                final isFirstSlide = index == 0;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (isFirstSlide) ...[
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: 215,
+                        child: Transform.scale(
+                          scale: 1.32,
+                          alignment: const Alignment(0.15, -0.05),
+                          child: Image.asset(
+                            slide.image,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                              color: const Color(0xFF58131B),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            stops: const [0.0, 0.42, 0.68, 0.90],
+                            colors: [
+                              const Color(0xFF58131B),
+                              const Color(0xFF58131B).withValues(alpha: 0.92),
+                              const Color(0xFF58131B).withValues(alpha: 0.42),
+                              const Color(0xFF58131B).withValues(alpha: 0.0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      Image.asset(
+                        slide.image,
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.35, 0.0),
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: const Color(0xFF58131B),
+                        ),
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            stops: const [0.0, 0.44, 0.75, 1.0],
+                            colors: [
+                              const Color(0xFF58131B).withValues(alpha: 0.98),
+                              const Color(0xFF58131B).withValues(alpha: 0.92),
+                              const Color(0xFF58131B).withValues(alpha: 0.45),
+                              const Color(0xFF58131B).withValues(alpha: 0.08),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF58131B)
+                                  .withValues(alpha: 0.8),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: const Color(0xFFD8B25A)
+                                    .withValues(alpha: 0.5),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFD8B25A),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'CAGAR BUDAYA & LITERASI',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.6,
+                                    color: const Color(0xFFFFFDF9),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                slide.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.notoSerif(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: isFirstSlide
+                                      ? 180
+                                      : MediaQuery.of(context).size.width * 0.6,
+                                ),
+                                child: Text(
+                                  slide.subtitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    height: 1.35,
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          GestureDetector(
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const TentangView(),
+                              ),
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFC69B2B),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                'Pelajari Selengkapnya >',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF2B211E),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(slides.length, (index) {
+                  final isActive = index == _currentBannerIndex;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    margin: const EdgeInsets.only(left: 5),
+                    width: isActive ? 20 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: isActive
+                          ? const Color(0xFFD8B25A)
+                          : Colors.white.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickAccessSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'AKSES CEPAT',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
+            color: AppColors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _buildQuickAccessCard(
+              Icons.coffee_outlined,
+              'Pesan Kopi',
+              () => widget.onNavigateTab?.call(1),
+            ),
+            _buildQuickAccessCard(
+              Icons.menu_book_outlined,
+              'Katalog Buku',
+              () => widget.onNavigateTab?.call(2),
+            ),
+            _buildQuickAccessCard(
+              Icons.calendar_month_outlined,
+              'Event',
+              () => widget.onNavigateTab?.call(3),
+            ),
+            _buildQuickAccessCard(
+              Icons.person_outline,
+              'Profil',
+              () => widget.onNavigateTab?.call(4),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickAccessCard(
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 80,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFDF9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE8DFD3)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5EFE6),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                icon,
+                color: const Color(0xFF58131B),
+                size: 22,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMain,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPopularBookCard(HomePopularBook book) {
+    final imagePath = (book.image != null && book.image!.trim().isNotEmpty)
+        ? book.image!.trim()
+        : 'assets/images/${book.title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '')}.jpg';
+
+    return Container(
+      width: 125,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFDF9),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8DFD3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 135,
+            width: double.infinity,
+            child: ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(15)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  (imagePath.startsWith('http://') ||
+                          imagePath.startsWith('https://'))
+                      ? Image.network(
+                          imagePath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Container(
+                            color: book.coverColor,
+                            padding: const EdgeInsets.all(8),
+                            child: Center(
+                              child: Text(
+                                book.title,
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.lora(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : Image.asset(
+                          imagePath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Container(
+                            color: book.coverColor,
+                            padding: const EdgeInsets.all(8),
+                            child: Center(
+                              child: Text(
+                                book.title,
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.lora(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        book.shelf,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 8,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  book.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.lora(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textMain,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  book.author,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUpcomingAgendaCard(HomeUpcomingAgenda? agenda) {
+    final day = agenda?.day ?? 'SEN';
+    final date = agenda?.date ?? '12';
+    final month = agenda?.month ?? 'SEP';
+    final timeLocation = agenda?.timeLocation ?? '19.00 WIB - Pendopo Utama';
+    final title = agenda?.title ?? 'Malam Akustik & Puisi Nusantara';
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFDF9),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFD8B25A).withValues(alpha: 0.4),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAF6F0),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE8DFD3)),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  day,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                Text(
+                  date,
+                  style: GoogleFonts.lora(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF58131B),
+                  ),
+                ),
+                Text(
+                  month,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  timeLocation,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  title,
+                  style: GoogleFonts.lora(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textMain,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => widget.onNavigateTab?.call(3),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF58131B),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: Text(
+              'Reservasi',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuoteCard(String quote) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEBD7A5),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFD8B25A),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            quote,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.notoSerif(
+              fontSize: 12,
+              fontStyle: FontStyle.italic,
+              color: const Color(0xFF3B261D),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '- Ratna Indraswari Ibrahim',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF5C4435),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
