@@ -3,7 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/widgets/user_avatar_widget.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/services/user_session.dart';
-import 'package:mobile_app/features/auth/views/login_view.dart';
+import 'package:mobile_app/core/utils/session_storage.dart';
+import 'package:mobile_app/features/auth/views/welcome_view.dart';
 import 'package:mobile_app/features/home/views/main_screen.dart';
 import 'package:mobile_app/features/pustaka/views/peminjaman_buku_screen.dart';
 import 'package:mobile_app/features/pustaka/views/koleksi_favorit_screen.dart';
@@ -290,12 +291,13 @@ class _ProfilViewState extends State<ProfilView> {
           ElevatedButton(
             onPressed: () async {
               await _viewModel.logout();
+              SessionStorage.removeItem('last_nav_index');
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
               if (!mounted) return;
               Navigator.pushAndRemoveUntil(
                 context,
-                MaterialPageRoute(builder: (context) => const LoginView()),
+                MaterialPageRoute(builder: (context) => const WelcomeView()),
                 (route) => false,
               );
             },

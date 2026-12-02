@@ -67,6 +67,7 @@ class AuthViewModel extends ChangeNotifier {
             if (user.googleId != null) 'googleId': user.googleId,
           };
       SessionStorage.setItem(_authUserKey, jsonEncode(userMap));
+      SessionStorage.removeItem('last_nav_index');
     } catch (e) {
       debugPrint('[AuthViewModel] Gagal menyimpan sesi auto-login: $e');
     }

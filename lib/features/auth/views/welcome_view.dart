@@ -79,17 +79,15 @@ class WelcomeView extends StatelessWidget {
                                   .clamp(140.0, 260.0),
                             ),
 
-                            // Emblem RBR
+                            // Emblem Logo RBR
                             Container(
-                              width: 56,
-                              height: 56,
+                              width: 70,
+                              height: 70,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: _deepMaroon.withValues(alpha: 0.88),
+                                color: _deepMaroon,
                                 border: Border.all(
-                                  color: AppColors.goldLight.withValues(
-                                    alpha: 0.7,
-                                  ),
+                                  color: const Color(0xFFD8B25A),
                                   width: 1.5,
                                 ),
                                 boxShadow: [
@@ -100,14 +98,17 @@ class WelcomeView extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                'RBR',
-                                style: GoogleFonts.playfairDisplay(
-                                  color: AppColors.goldLight,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.5,
+                              child: ClipOval(
+                                child: Image.asset(
+                                  'assets/images/rbr_front.jpeg',
+                                  width: 70,
+                                  height: 70,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.other_houses,
+                                    color: Color(0xFFD8B25A),
+                                    size: 32,
+                                  ),
                                 ),
                               ),
                             ),
@@ -212,7 +213,7 @@ class WelcomeView extends StatelessWidget {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      'MULAI MELANGKAH',
+                                      'JELAJAHI RUANG',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,

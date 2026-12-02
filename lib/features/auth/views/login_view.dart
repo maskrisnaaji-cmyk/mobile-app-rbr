@@ -56,15 +56,6 @@ class _LoginViewState extends State<LoginView> {
         context: context,
         userName: _viewModel.currentUser?.name,
       );
-    } else if (_viewModel.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_viewModel.errorMessage!),
-          backgroundColor: Colors.red,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 3),
-        ),
-      );
     }
   }
 
@@ -134,6 +125,8 @@ class _LoginViewState extends State<LoginView> {
                                 controller: _emailController,
                                 prefixIcon: Icons.email_outlined,
                                 enabled: !_viewModel.isLoading,
+                                errorText: _viewModel.errorMessage != null ? '' : null,
+                                onChanged: (_) => _viewModel.clearError(),
                                 validator: AppValidator.validateEmail,
                               ),
                               const SizedBox(height: 14),
@@ -145,6 +138,8 @@ class _LoginViewState extends State<LoginView> {
                                 prefixIcon: Icons.lock_outline,
                                 obscureText: _obscurePassword,
                                 enabled: !_viewModel.isLoading,
+                                errorText: _viewModel.errorMessage,
+                                onChanged: (_) => _viewModel.clearError(),
                                 validator: (value) {
                                   if (value == null || value.trim().isEmpty) {
                                     return 'Kata sandi tidak boleh kosong';

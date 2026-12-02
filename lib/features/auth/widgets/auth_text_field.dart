@@ -13,6 +13,8 @@ class AuthTextField extends StatelessWidget {
   final bool enabled;
   final TextInputType keyboardType;
   final String? Function(String?)? validator;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
 
   const AuthTextField({
     super.key,
@@ -25,6 +27,8 @@ class AuthTextField extends StatelessWidget {
     this.enabled = true,
     this.keyboardType = TextInputType.text,
     this.validator,
+    this.errorText,
+    this.onChanged,
   });
 
   @override
@@ -48,7 +52,9 @@ class AuthTextField extends StatelessWidget {
           keyboardType: keyboardType,
           style: GoogleFonts.plusJakartaSans(fontSize: 12),
           validator: validator,
+          onChanged: onChanged,
           decoration: InputDecoration(
+            errorText: errorText,
             hintText: hintText,
             hintStyle: GoogleFonts.plusJakartaSans(
               fontSize: 11,
