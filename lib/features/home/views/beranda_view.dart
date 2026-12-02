@@ -7,6 +7,9 @@ import 'package:mobile_app/features/home/viewmodels/home_viewmodel.dart';
 import 'package:mobile_app/features/notification/viewmodels/notification_viewmodel.dart';
 import 'package:mobile_app/features/notification/views/notification_view.dart';
 import 'package:mobile_app/features/profil/views/tentang_view.dart';
+import 'package:mobile_app/features/pustaka/models/book_model.dart';
+import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
+import 'package:mobile_app/features/pustaka/views/book_detail_view.dart';
 
 class BerandaView extends StatefulWidget {
   final Function(int)? onNavigateTab;
@@ -852,8 +855,58 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
         ? book.image!.trim()
         : 'assets/images/${book.title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '')}.jpg';
 
-    return Container(
-      width: 125,
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () async {
+        final pustakaVm = PustakaViewModel.instance;
+        if (pustakaVm.allBooks.isEmpty && !pustakaVm.isLoading) {
+          await pustakaVm.fetchBooks();
+        }
+
+        final targetTitle = book.title.trim().toLowerCase();
+        final targetImage = imagePath.toLowerCase();
+        Book? matchedBook;
+
+        for (final b in pustakaVm.allBooks) {
+          final bTitle = b.title.toLowerCase();
+          final bCover = b.coverImage.toLowerCase();
+          if (targetTitle.contains('dokumen jibril') ||
+              targetImage.contains('dokumen_jibril')) {
+            if (b.id.trim() == '1' ||
+                bCover.contains('dokumen_jibril') ||
+                bTitle.contains('dokumen jibril')) {
+              matchedBook = b;
+              break;
+            }
+          } else if (targetTitle.contains('laki-laki') ||
+              targetImage.contains('laki_laki')) {
+            if (bTitle.contains('laki-laki') ||
+                bCover.contains('laki_laki')) {
+              matchedBook = b;
+              break;
+            }
+          } else if (targetTitle.contains('anjing')) {
+            if (b.id.trim() == '2' || bTitle.contains('anjing')) {
+              matchedBook = b;
+              break;
+            }
+          } else if (bTitle == targetTitle) {
+            matchedBook = b;
+            break;
+          }
+        }
+
+        if (matchedBook != null && mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => BookDetailView(book: matchedBook!),
+            ),
+          );
+        }
+      },
+      child: Container(
+        width: 125,
       decoration: BoxDecoration(
         color: const Color(0xFFFFFDF9),
         borderRadius: BorderRadius.circular(16),
@@ -944,7 +997,7 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
               children: [
                 Text(
                   book.title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.lora(
                     fontSize: 12,
@@ -966,6 +1019,7 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
             ),
           ),
         ],
+      ),
       ),
     );
   }

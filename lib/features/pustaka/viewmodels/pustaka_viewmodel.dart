@@ -41,6 +41,9 @@ class PustakaViewModel extends ChangeNotifier {
   List<FavoriteBook> _favorites = [];
   List<BookReview> _reviews = [];
   String? _errorMessage;
+  String? _pendingBookId;
+  String? _pendingBookTitle;
+  String? _pendingBookTarget;
 
   PustakaViewModel._internal({PustakaRepository? repository})
       : _repository = repository ?? PustakaRepositoryImpl() {
@@ -72,6 +75,56 @@ class PustakaViewModel extends ChangeNotifier {
   List<FavoriteBook> get favorites => _favorites;
   List<BookReview> get reviews => _reviews;
   String? get errorMessage => _errorMessage;
+  String? get pendingBookId => _pendingBookId;
+  String? get pendingBookTitle => _pendingBookTitle;
+  String? get pendingBookTarget => _pendingBookTarget;
+  bool get hasPendingBook =>
+      (_pendingBookId != null && _pendingBookId!.isNotEmpty) ||
+      (_pendingBookTitle != null && _pendingBookTitle!.isNotEmpty) ||
+      (_pendingBookTarget != null && _pendingBookTarget!.isNotEmpty);
+
+  /// Menetapkan target buku (ID atau judul) untuk dibuka otomatis saat tab Pustaka aktif.
+  void openBookDetailByTarget(String idOrTitle) {
+    final clean = idOrTitle.trim();
+    _pendingBookTarget = clean.isNotEmpty ? clean : null;
+    notifyListeners();
+    if (_allBooks.isEmpty && !_isLoading) {
+      fetchBooks();
+    }
+  }
+
+  /// Mengambil dan langsung mengosongkan target buku tertunda agar tidak terbuka berulang kali.
+  String? consumePendingBookTarget() {
+    final target = _pendingBookTarget;
+    _pendingBookTarget = null;
+    return target;
+  }
+
+  /// Menetapkan target buku sementara satu kali untuk dibuka otomatis saat tab Pustaka aktif.
+  void setPendingBook({String? id, String? title}) {
+    final cleanId = id?.trim();
+    final cleanTitle = title?.trim();
+    _pendingBookId = (cleanId != null && cleanId.isNotEmpty) ? cleanId : null;
+    _pendingBookTitle =
+        (cleanTitle != null && cleanTitle.isNotEmpty) ? cleanTitle : null;
+    notifyListeners();
+  }
+
+  /// Mengambil dan langsung menghapus target buku tertunda agar tidak terbuka berulang kali.
+  ({String? id, String? title})? consumePendingBook() {
+    if (!hasPendingBook) return null;
+    final target = (id: _pendingBookId, title: _pendingBookTitle);
+    _pendingBookId = null;
+    _pendingBookTitle = null;
+    return target;
+  }
+
+  /// Menghapus target buku tertunda tanpa membukanya.
+  void clearPendingBook() {
+    if (!hasPendingBook) return;
+    _pendingBookId = null;
+    _pendingBookTitle = null;
+  }
 
   /// Cek apakah buku tertentu saat ini berstatus dipinjam secara dinamis
   bool isBookBorrowed(Book book) {

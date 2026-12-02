@@ -8,6 +8,7 @@ import 'package:mobile_app/features/home/viewmodels/home_viewmodel.dart';
 import 'package:mobile_app/features/home/views/beranda_view.dart';
 import 'package:mobile_app/features/kedai_kopi/views/kedai_kopi_view.dart';
 import 'package:mobile_app/features/profil/views/profil_view.dart';
+import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
 import 'package:mobile_app/features/pustaka/views/pustaka_view.dart';
 
 class MainScreen extends StatefulWidget {
@@ -119,6 +120,7 @@ class _MainScreenState extends State<MainScreen> {
 
     return InkWell(
       onTap: () {
+        PustakaViewModel.instance.clearPendingBook();
         if (index == 4 && selectedIndex != 4) {
           _onSelectTab(4);
         } else {

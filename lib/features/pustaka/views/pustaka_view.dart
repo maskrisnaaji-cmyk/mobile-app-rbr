@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/widgets/user_avatar_widget.dart';
+import 'package:mobile_app/features/pustaka/models/book_model.dart';
 import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
+import 'package:mobile_app/features/pustaka/views/book_detail_view.dart';
 import 'package:mobile_app/features/pustaka/widgets/book_card_grid_item.dart';
 import 'package:mobile_app/features/pustaka/widgets/librarian_help_banner.dart';
 import 'package:mobile_app/features/pustaka/widgets/pustaka_filter_chip.dart';
@@ -23,6 +25,7 @@ class _PustakaViewState extends State<PustakaView> {
   late final PustakaViewModel _viewModel;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  bool _isHandlingPendingBook = false;
 
   @override
   void initState() {
@@ -31,13 +34,93 @@ class _PustakaViewState extends State<PustakaView> {
     if (_viewModel.searchQuery.isNotEmpty) {
       _searchController.text = _viewModel.searchQuery;
     }
+    _viewModel.addListener(_onViewModelChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkAndOpenPendingBook();
+    });
   }
 
   @override
   void dispose() {
+    _viewModel.removeListener(_onViewModelChanged);
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  void _onViewModelChanged() {
+    if (!mounted) return;
+    if (!_viewModel.isLoading && _viewModel.hasPendingBook) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkAndOpenPendingBook();
+      });
+    }
+  }
+
+  Future<void> _checkAndOpenPendingBook() async {
+    if (!mounted ||
+        _isHandlingPendingBook ||
+        _viewModel.isLoading ||
+        !_viewModel.hasPendingBook) {
+      return;
+    }
+
+    _isHandlingPendingBook = true;
+    try {
+      Book? matchedBook;
+      final target = _viewModel.consumePendingBookTarget();
+      if (target != null && target.isNotEmpty && _viewModel.allBooks.isNotEmpty) {
+        matchedBook = _findMatchingBook(id: target, title: target);
+      } else {
+        final pending = _viewModel.consumePendingBook();
+        if (pending == null) return;
+        matchedBook = _findMatchingBook(
+          id: pending.id,
+          title: pending.title,
+        );
+      }
+      if (matchedBook == null || !mounted) return;
+
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BookDetailView(book: matchedBook!),
+        ),
+      );
+    } finally {
+      _isHandlingPendingBook = false;
+    }
+  }
+
+  Book? _findMatchingBook({String? id, String? title}) {
+    final books = _viewModel.allBooks;
+    if (books.isEmpty) return null;
+
+    final targetId = id?.trim().toLowerCase();
+    if (targetId != null && targetId.isNotEmpty) {
+      for (final book in books) {
+        if (book.id.trim().toLowerCase() == targetId) {
+          return book;
+        }
+      }
+    }
+
+    final targetTitle = title?.trim().toLowerCase();
+    if (targetTitle != null && targetTitle.isNotEmpty) {
+      for (final book in books) {
+        if (book.title.trim().toLowerCase() == targetTitle) {
+          return book;
+        }
+      }
+      for (final book in books) {
+        final bookTitle = book.title.trim().toLowerCase();
+        if (bookTitle.contains(targetTitle) || targetTitle.contains(bookTitle)) {
+          return book;
+        }
+      }
+    }
+
+    return null;
   }
 
   @override

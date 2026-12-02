@@ -112,65 +112,195 @@ class _RegisterViewState extends State<RegisterView> {
                 ],
               ),
               child: Scaffold(
-                backgroundColor: AppColors.cream,
-                body: SafeArea(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          // Back Button Bar
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: IconButton(
-                              onPressed: () => Navigator.pop(context),
-                              icon: const Icon(Icons.arrow_back_ios, size: 18, color: AppColors.textMain),
+                backgroundColor: const Color(0xFFF5EFE6),
+                body: SingleChildScrollView(
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Deep Maroon Editorial Header
+                        Container(
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF58131B),
+                            borderRadius: BorderRadius.vertical(
+                              bottom: Radius.circular(32),
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 44),
+                          child: SafeArea(
+                            bottom: false,
+                            child: Column(
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    InkWell(
+                                      onTap: () => Navigator.maybePop(context),
+                                      borderRadius: BorderRadius.circular(18),
+                                      child: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.15),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.arrow_back_rounded,
+                                          size: 18,
+                                          color: Color(0xFFFAF6F0),
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.10),
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: const Color(0xFFD8B25A)
+                                              .withValues(alpha: 0.3),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.local_library_outlined,
+                                            size: 13,
+                                            color: Color(0xFFD8B25A),
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'EST. 2024',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 0.8,
+                                              color: const Color(0xFFD8B25A),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 18),
+                                Hero(
+                                  tag: 'rbr-brand-logo',
+                                  child: Container(
+                                    width: 64,
+                                    height: 64,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: const Color(0xFFD8B25A),
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: ClipOval(
+                                      child: Image.asset(
+                                        'assets/images/rbr_front.jpeg',
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'Bergabung Bersama',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.notoSerif(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFFFAF6F0),
+                                  ),
+                                ),
+                                Text(
+                                  'Rumah Budaya Ratna',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.notoSerif(
+                                    fontSize: 22,
+                                    fontStyle: FontStyle.italic,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFFFAF6F0),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'RUANG PRESERVASI & LITERASI NUSANTARA',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                    color: const Color(0xFFD8B25A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
 
-                          // Top Logo
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Image.asset(
-                              'assets/images/rbr_front.jpeg',
-                              width: 92,
-                              height: 92,
-                              fit: BoxFit.cover,
+                        // Overlapping Form Card
+                        Transform.translate(
+                          offset: const Offset(0, -26),
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 20),
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFDF9),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: const Color(0xFFD8B25A)
+                                    .withValues(alpha: 0.35),
+                                width: 1,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.06),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'RUMAH BUDAYA RATNA',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.2,
-                              color: AppColors.maroon,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'DAFTAR AKUN BARU',
-                            style: GoogleFonts.lora(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textMain,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Lengkapi data Anda untuk bergabung dalam ruang preservasi & dokumentasi budaya Indonesia.',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10.5,
-                              color: AppColors.textMuted,
-                              height: 1.4,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                // Small ornamental divider
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      width: 32,
+                                      height: 1,
+                                      color: const Color(0xFFD8B25A)
+                                          .withValues(alpha: 0.45),
+                                    ),
+                                    const Padding(
+                                      padding:
+                                          EdgeInsets.symmetric(horizontal: 10),
+                                      child: Icon(
+                                        Icons.diamond,
+                                        size: 8,
+                                        color: Color(0xFFD8B25A),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 32,
+                                      height: 1,
+                                      color: const Color(0xFFD8B25A)
+                                          .withValues(alpha: 0.45),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
 
                           // Input Nama Lengkap
                           _buildInputLabel('Nama Lengkap'),
@@ -208,9 +338,9 @@ class _RegisterViewState extends State<RegisterView> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppColors.border),
+                                  color: const Color(0xFFFAF6F0),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: const Color(0xFFDFD5C9)),
                                 ),
                                 child: Text('+62', style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.bold)),
                               ),
@@ -235,22 +365,22 @@ class _RegisterViewState extends State<RegisterView> {
                             decoration: InputDecoration(
                               hintText: 'Minimal 6 karakter',
                               hintStyle: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted),
-                              prefixIcon: const Icon(Icons.lock_outline, size: 18, color: AppColors.textMuted),
+                              prefixIcon: const Icon(Icons.lock_outline, size: 18, color: Color(0xFF58131B)),
                               suffixIcon: IconButton(
                                 icon: Icon(
                                   _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                                   size: 18,
-                                  color: AppColors.textMuted,
+                                  color: const Color(0xFF58131B),
                                 ),
                                 onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                               ),
                               filled: true,
-                              fillColor: Colors.white,
+                              fillColor: const Color(0xFFFAF6F0),
                               contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
-                              errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Colors.red)),
-                              focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Colors.red, width: 1.5)),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDFD5C9))),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDFD5C9))),
+                              errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Colors.red)),
+                              focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Colors.red, width: 1.5)),
                             ),
                             validator: AppValidator.validatePassword,
                           ),
@@ -356,8 +486,32 @@ class _RegisterViewState extends State<RegisterView> {
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        // Footer
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.auto_stories_outlined,
+                              size: 15,
+                              color: Color(0xFFD8B25A),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Menjaga Warisan & Literasi Nusantara',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                color: const Color(0xFF5C4F49),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                      ],
                     ),
                   ),
                 ),
@@ -391,21 +545,21 @@ class _RegisterViewState extends State<RegisterView> {
       hintText: hint,
       hintStyle:
           GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted),
-      prefixIcon: Icon(icon, size: 18, color: AppColors.textMuted),
+      prefixIcon: Icon(icon, size: 18, color: const Color(0xFF58131B)),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: const Color(0xFFFAF6F0),
       contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.border)),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFDFD5C9))),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.border)),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFDFD5C9))),
       errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Colors.red)),
       focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Colors.red, width: 1.5)),
     );
   }
