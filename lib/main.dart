@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/features/auth/viewmodels/auth_viewmodel.dart';
-import 'package:mobile_app/features/auth/views/splash_view.dart';
+import 'package:mobile_app/features/auth/views/welcome_view.dart';
 import 'package:mobile_app/features/home/views/main_screen.dart';
 
 void main() async {
@@ -52,7 +52,33 @@ class MyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6B1D1B)),
         useMaterial3: true,
       ),
-      home: isLoggedIn ? const MainScreen() : const SplashView(),
+      home: isLoggedIn ? const MainScreen() : const WelcomeView(),
+      builder: (context, child) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth > 450) {
+              final mediaQuery = MediaQuery.of(context);
+              return ColoredBox(
+                color: const Color(0xFF121212),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 430),
+                    child: ClipRect(
+                      child: MediaQuery(
+                        data: mediaQuery.copyWith(
+                          size: Size(430, mediaQuery.size.height),
+                        ),
+                        child: child ?? const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+            return child ?? const SizedBox.shrink();
+          },
+        );
+      },
     );
   }
 }
