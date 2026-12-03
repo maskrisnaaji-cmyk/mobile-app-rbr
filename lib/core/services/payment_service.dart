@@ -75,6 +75,8 @@ class PaymentService {
     }
   }
 
+  static String? lastErrorMessage;
+
   /// Membuat transaksi Midtrans Snap. Redirect URL ini dibuka di WebView
   /// agar aplikasi dapat menangkap finish URL lalu menyinkronkan status order.
   static Future<Map<String, dynamic>?> createSnapTransaction({
@@ -84,10 +86,12 @@ class PaymentService {
     String? customerEmail,
     String? customerPhone,
     String orderType = 'kedai',
+    int? eventId,
     List<Map<String, dynamic>>? items,
     String? couponCode,
     dynamic userId,
   }) async {
+    lastErrorMessage = null;
     try {
       final response = await http
           .post(
@@ -100,6 +104,7 @@ class PaymentService {
               'customer_email': customerEmail ?? 'customer@rumahbudayaratna.id',
               'customer_phone': customerPhone ?? '081234567890',
               'order_type': orderType,
+              if (eventId != null) 'event_id': eventId,
               if (items != null) 'items': items,
               if (couponCode != null && couponCode.isNotEmpty)
                 'coupon_code': couponCode,
@@ -115,7 +120,13 @@ class PaymentService {
         final data = decoded['data'];
         return data is Map<String, dynamic> ? data : decoded;
       }
+      if (decoded is Map<String, dynamic> && decoded['message'] != null) {
+        lastErrorMessage = decoded['message'].toString();
+      } else {
+        lastErrorMessage = 'HTTP ${response.statusCode}';
+      }
     } catch (e) {
+      lastErrorMessage = e.toString();
       debugPrint('[PaymentService] createSnapTransaction error: $e');
     }
     return null;

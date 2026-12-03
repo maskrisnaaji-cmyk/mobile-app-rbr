@@ -10,7 +10,7 @@ import 'package:mobile_app/features/booking_payment/widgets/payment_option_card.
 import 'package:mobile_app/features/booking_payment/widgets/price_summary_card.dart';
 import 'package:mobile_app/features/booking_payment/views/qris_payment_view.dart';
 import 'package:mobile_app/features/booking_payment/views/va_payment_view.dart';
-import 'package:mobile_app/features/booking_payment/views/midtrans_snap_payment_view.dart';
+import 'package:mobile_app/features/kedai_kopi/widgets/kedai_midtrans_snap_sheet.dart';
 import 'package:mobile_app/features/booking_payment/views/struk_pembayaran_view.dart';
 import 'package:mobile_app/features/booking_payment/models/payment_model.dart';
 import 'package:mobile_app/features/kedai_kopi/viewmodels/kedai_kopi_viewmodel.dart';
@@ -835,10 +835,12 @@ class _PesananMejaViewState extends State<PesananMejaView> {
             ],
           ),
           const SizedBox(height: 12),
-          PaymentOptionCard(
-            title: 'QRIS Nasional',
-            badge: 'INSTAN',
-            subtitle: 'BCA, GoPay, OVO, ShopeePay, Dana, LinkAja',
+          _buildDigitalPaymentOptionCard(
+            title: 'Pembayaran Digital (Midtrans)',
+            badge: 'OTOMATIS',
+            subtitle:
+                'QRIS, Virtual Account (BCA, BNI, BRI, Mandiri), GoPay, ShopeePay',
+            icon: Icons.account_balance_wallet_outlined,
             isSelected: _viewModel.selectedPaymentMethod == 0,
             onTap: () => _viewModel.selectPaymentMethod(0),
           ),
@@ -850,65 +852,101 @@ class _PesananMejaViewState extends State<PesananMejaView> {
             isSelected: _viewModel.selectedPaymentMethod == 1,
             onTap: () => _viewModel.selectPaymentMethod(1),
           ),
-          const SizedBox(height: 8),
-          PaymentOptionCard(
-            title: 'Transfer Bank (Virtual Account)',
-            badge: 'VA 24 JAM',
-            subtitle: 'BCA, BNI, BRI, Mandiri, Permata, CIMB',
-            isSelected: _viewModel.selectedPaymentMethod == 2,
-            onTap: () => _viewModel.selectPaymentMethod(2),
-          ),
-          // ── Sub-panel pemilih bank VA ─────────────────────────────────
-          if (_viewModel.selectedPaymentMethod == 2) ...[
-            const SizedBox(height: 10),
-            _buildBankSelector(),
-          ],
         ],
       ),
     );
   }
 
-  static const _kBankOptions = [
-    {'code': 'bca', 'label': 'BCA'},
-    {'code': 'bni', 'label': 'BNI'},
-    {'code': 'bri', 'label': 'BRI'},
-    {'code': 'echannel', 'label': 'Mandiri'},
-    {'code': 'permata', 'label': 'Permata'},
-    {'code': 'cimb', 'label': 'CIMB'},
-  ];
-
-  Widget _buildBankSelector() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: _kBankOptions.map((b) {
-        final isActive = _viewModel.selectedBank == b['code'];
-        return GestureDetector(
-          onTap: () => _viewModel.selectBank(b['code']!),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: isActive
-                  ? AppColors.maroon.withValues(alpha: 0.1)
-                  : AppColors.bgCanvas,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isActive ? AppColors.maroon : AppColors.lightBorder,
-                width: isActive ? 1.5 : 1,
-              ),
-            ),
-            child: Text(
-              b['label']!,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                color: isActive ? AppColors.maroon : AppColors.greyText,
-              ),
-            ),
+  Widget _buildDigitalPaymentOptionCard({
+    required String title,
+    required String badge,
+    required String subtitle,
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFFFF7ED) : AppColors.cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? AppColors.maroon : AppColors.lightBorder,
+            width: isSelected ? 1.5 : 1,
           ),
-        );
-      }).toList(),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? AppColors.maroon : AppColors.greyText,
+                  width: 2,
+                ),
+                color: isSelected ? AppColors.maroon : Colors.transparent,
+              ),
+              child: isSelected
+                  ? const Icon(Icons.circle, size: 8, color: Colors.white)
+                  : null,
+            ),
+            const SizedBox(width: 10),
+            Icon(icon, color: AppColors.maroon, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.darkText,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD8B25A).withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          badge,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF58131B),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10,
+                      color: AppColors.greyText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1019,17 +1057,35 @@ class _PesananMejaViewState extends State<PesananMejaView> {
 
             final redirectUrl = chargeResult?['redirect_url']?.toString();
             if (redirectUrl != null && redirectUrl.isNotEmpty) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => MidtransSnapPaymentView(
-                    redirectUrl: redirectUrl,
-                    orderId: finalOrderId.toString(),
-                    kedaiOrderCode: cleanOrder,
-                    nextScreen: strukView,
-                  ),
-                ),
+              final snapResult = await showKedaiMidtransSnapSheet(
+                context: context,
+                redirectUrl: redirectUrl,
+                orderId: finalOrderId.toString(),
+                kedaiOrderCode: cleanOrder,
               );
+              if (snapResult?['paid'] == true && mounted) {
+                final actualPaymentMethod =
+                    snapResult?['payment_method']?.toString();
+                final resolvedStrukView = StrukPembayaranView(
+                  orderNumber: orderNo,
+                  tableName: '$table (Dine-In)',
+                  cartItems: items,
+                  subtotal: _subtotal,
+                  totalPrice: total,
+                  paymentMethod: (actualPaymentMethod != null &&
+                          actualPaymentMethod.isNotEmpty)
+                      ? actualPaymentMethod
+                      : (isQris
+                          ? 'QRIS (INSTAN)'
+                          : (isVa
+                              ? 'Transfer Bank (VA)'
+                              : 'Bayar di Kasir (Tunai)')),
+                );
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => resolvedStrukView),
+                );
+              }
               return;
             }
 

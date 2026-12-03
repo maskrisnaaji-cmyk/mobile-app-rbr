@@ -41,10 +41,22 @@ class _MidtransSnapPaymentViewState extends State<MidtransSnapPaymentView>
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
         onNavigationRequest: (request) {
-          if (_looksLikeSuccessfulFinish(request.url)) {
-            _completePayment();
+          final lower = request.url.toLowerCase();
+          if (_looksLikeSuccessfulFinish(lower)) {
+            _checkStatusAndComplete();
+          }
+          if (lower.contains('example.com') ||
+              lower.contains('payment-finish') ||
+              lower.startsWith('http://')) {
+            return NavigationDecision.prevent;
           }
           return NavigationDecision.navigate;
+        },
+        onPageStarted: (url) {
+          final lower = url.toLowerCase();
+          if (_looksLikeSuccessfulFinish(lower)) {
+            _checkStatusAndComplete();
+          }
         },
       ))
       ..loadRequest(Uri.parse(ApiConfig.resolveUrl(widget.redirectUrl)));
@@ -81,26 +93,6 @@ class _MidtransSnapPaymentViewState extends State<MidtransSnapPaymentView>
   }
 
   Future<void> _checkStatusAndComplete() async {
-    if (_finishing || !mounted) return;
-    _finishing = true;
-    final confirmed = await _confirmIfSettled();
-    if (!mounted) return;
-    if (confirmed) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => widget.nextScreen ?? const SizedBox.shrink(),
-        ),
-      );
-    } else {
-      _finishing = false;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pembayaran belum berstatus settlement.')),
-      );
-    }
-  }
-
-  Future<void> _completePayment() async {
     if (_finishing || !mounted) return;
     _finishing = true;
     final confirmed = await _confirmIfSettled();
