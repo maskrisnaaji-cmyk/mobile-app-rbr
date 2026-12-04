@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/di/injection.dart';
@@ -10,6 +11,7 @@ import 'package:mobile_app/features/auth/widgets/auth_header_widget.dart';
 import 'package:mobile_app/features/auth/widgets/auth_success_dialog.dart';
 import 'package:mobile_app/features/auth/widgets/auth_text_field.dart';
 import 'package:mobile_app/features/auth/widgets/google_sign_in_button.dart';
+import 'package:mobile_app/features/home/views/main_screen.dart';
 
 class LoginView extends StatefulWidget {
   final AuthViewModel? viewModel;
@@ -26,6 +28,8 @@ class _LoginViewState extends State<LoginView> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isFirebaseLoading = false;
+  String? _firebaseError;
 
   @override
   void initState() {
@@ -41,21 +45,45 @@ class _LoginViewState extends State<LoginView> {
   }
 
   Future<void> _handleLogin() async {
-    if (_viewModel.isLoading || _viewModel.isGoogleLoading) return;
+    if (_isFirebaseLoading || _viewModel.isGoogleLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     final email = _emailController.text.trim();
-    final password = _passwordController.text;
+    final password = _passwordController.text.trim();
 
-    final success = await _viewModel.login(email, password);
+    setState(() {
+      _isFirebaseLoading = true;
+      _firebaseError = null;
+    });
 
-    if (!mounted) return;
-
-    if (success) {
-      await showAuthSuccessDialog(
-        context: context,
-        userName: _viewModel.currentUser?.name,
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email,
+        password: password,
       );
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const MainScreen()),
+      );
+    } on FirebaseAuthException catch (e) {
+      var pesanError = 'Login gagal. Periksa email dan kata sandi.';
+      if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
+        pesanError = 'Email tidak terdaftar atau kata sandi salah.';
+      } else if (e.code == 'wrong-password') {
+        pesanError = 'Kata sandi salah.';
+      }
+
+      if (!mounted) return;
+      setState(() => _firebaseError = pesanError);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(pesanError)),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isFirebaseLoading = false);
+      }
     }
   }
 
@@ -106,7 +134,8 @@ class _LoginViewState extends State<LoginView> {
                 backgroundColor: AppColors.cream,
                 body: SafeArea(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -124,9 +153,10 @@ class _LoginViewState extends State<LoginView> {
                                 hintText: 'Contoh: user@rbr.com',
                                 controller: _emailController,
                                 prefixIcon: Icons.email_outlined,
-                                enabled: !_viewModel.isLoading,
-                                errorText: _viewModel.errorMessage != null ? '' : null,
-                                onChanged: (_) => _viewModel.clearError(),
+                                enabled: !_isFirebaseLoading,
+                                errorText: _firebaseError != null ? '' : null,
+                                onChanged: (_) =>
+                                    setState(() => _firebaseError = null),
                                 validator: AppValidator.validateEmail,
                               ),
                               const SizedBox(height: 14),
@@ -137,9 +167,10 @@ class _LoginViewState extends State<LoginView> {
                                 controller: _passwordController,
                                 prefixIcon: Icons.lock_outline,
                                 obscureText: _obscurePassword,
-                                enabled: !_viewModel.isLoading,
-                                errorText: _viewModel.errorMessage,
-                                onChanged: (_) => _viewModel.clearError(),
+                                enabled: !_isFirebaseLoading,
+                                errorText: _firebaseError,
+                                onChanged: (_) =>
+                                    setState(() => _firebaseError = null),
                                 validator: (value) {
                                   if (value == null || value.trim().isEmpty) {
                                     return 'Kata sandi tidak boleh kosong';
@@ -148,11 +179,14 @@ class _LoginViewState extends State<LoginView> {
                                 },
                                 suffixIcon: IconButton(
                                   icon: Icon(
-                                    _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                    _obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
                                     size: 18,
                                     color: AppColors.textMuted,
                                   ),
-                                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                  onPressed: () => setState(() =>
+                                      _obscurePassword = !_obscurePassword),
                                 ),
                               ),
 
@@ -164,14 +198,16 @@ class _LoginViewState extends State<LoginView> {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => const ForgotPasswordView(),
+                                        builder: (_) =>
+                                            const ForgotPasswordView(),
                                       ),
                                     );
                                   },
                                   style: TextButton.styleFrom(
                                     padding: EdgeInsets.zero,
                                     minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   child: Text(
                                     'Lupa Kata Sandi?',
@@ -189,21 +225,27 @@ class _LoginViewState extends State<LoginView> {
                               SizedBox(
                                 width: double.infinity,
                                 child: ElevatedButton(
-                                  onPressed: (_viewModel.isLoading || _viewModel.isGoogleLoading)
+                                  onPressed: (_isFirebaseLoading ||
+                                          _viewModel.isGoogleLoading)
                                       ? null
                                       : _handleLogin,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppColors.maroon,
                                     foregroundColor: Colors.white,
-                                    disabledBackgroundColor: AppColors.maroon.withValues(alpha: 0.6),
+                                    disabledBackgroundColor:
+                                        AppColors.maroon.withValues(alpha: 0.6),
                                     disabledForegroundColor: Colors.white70,
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 14),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(10)),
                                     elevation: 2,
                                   ),
-                                  child: _viewModel.isLoading
+                                  child: _isFirebaseLoading
                                       ? const Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
                                           children: [
                                             SizedBox(
                                               width: 16,
@@ -225,18 +267,21 @@ class _LoginViewState extends State<LoginView> {
                                           ],
                                         )
                                       : Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
                                           children: [
                                             Text(
                                               'MASUK',
-                                              style: GoogleFonts.plusJakartaSans(
+                                              style:
+                                                  GoogleFonts.plusJakartaSans(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.bold,
                                                 letterSpacing: 1,
                                               ),
                                             ),
                                             const SizedBox(width: 8),
-                                            const Icon(Icons.arrow_forward, size: 16),
+                                            const Icon(Icons.arrow_forward,
+                                                size: 16),
                                           ],
                                         ),
                                 ),
@@ -249,15 +294,19 @@ class _LoginViewState extends State<LoginView> {
                         // Divider
                         Row(
                           children: [
-                            const Expanded(child: Divider(color: AppColors.border)),
+                            const Expanded(
+                                child: Divider(color: AppColors.border)),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
                               child: Text(
                                 'atau masuk dengan',
-                                style: GoogleFonts.plusJakartaSans(fontSize: 10, color: AppColors.textMuted),
+                                style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10, color: AppColors.textMuted),
                               ),
                             ),
-                            const Expanded(child: Divider(color: AppColors.border)),
+                            const Expanded(
+                                child: Divider(color: AppColors.border)),
                           ],
                         ),
                         const SizedBox(height: 16),
@@ -275,13 +324,16 @@ class _LoginViewState extends State<LoginView> {
                           children: [
                             Text(
                               'Belum punya akun? ',
-                              style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.textMuted),
+                              style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11, color: AppColors.textMuted),
                             ),
                             GestureDetector(
                               onTap: () {
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(builder: (context) => const RegisterView()),
+                                  MaterialPageRoute(
+                                      builder: (context) =>
+                                          const RegisterView()),
                                 );
                               },
                               child: Text(

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "168887649734",
+    "project_id": "rumah-budaya-ratna-8a624",
+    "storage_bucket": "rumah-budaya-ratna-8a624.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:168887649734:android:a0f18c003324c05dbf1ec7",
+        "android_client_info": {
+          "package_name": "com.example.mobile_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAAKm2qOGk_rOL99mAjdfOlejWg7GPk-1w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
