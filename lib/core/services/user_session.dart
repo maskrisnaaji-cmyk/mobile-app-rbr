@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:mobile_app/core/utils/session_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Central Session & State Management for logged-in user in Rumah Budaya Ratna
@@ -27,6 +28,7 @@ class UserSession extends ChangeNotifier {
   bool _isVerified = false;
   bool _isLoggedIn = false;
   bool _isInitialized = false;
+  int _lastTabIndex = 0;
 
   String get name => _name;
   String get email => _email;
@@ -37,6 +39,7 @@ class UserSession extends ChangeNotifier {
   bool get isVerified => _isVerified;
   bool get isLoggedIn => _isLoggedIn;
   bool get isInitialized => _isInitialized;
+  int get lastTabIndex => _lastTabIndex;
 
   /// Parse initials dynamically from user's name:
   /// Examples:
@@ -135,7 +138,16 @@ class UserSession extends ChangeNotifier {
       _userId = resolvedUserId;
       _isVerified = resolvedIsVerified;
       _token = savedToken;
-      _isLoggedIn = savedToken != null || savedName != null;
+      final savedIsLoggedIn = !kIsWeb && (prefs.getBool('is_logged_in') ?? false);
+      _isLoggedIn = savedIsLoggedIn ||
+          (savedToken != null && savedToken.isNotEmpty) ||
+          (savedName != null && savedName.trim().isNotEmpty);
+      if (kIsWeb) {
+        final savedTab = SessionStorage.getItem('last_tab_index');
+        _lastTabIndex = int.tryParse(savedTab ?? '') ?? 0;
+      } else {
+        _lastTabIndex = prefs.getInt('last_tab_index') ?? 0;
+      }
       _isInitialized = true;
       notifyListeners();
     } catch (_) {
@@ -191,7 +203,14 @@ class UserSession extends ChangeNotifier {
         } catch (e) {
           debugPrint('[UserSession] SecureStorage write notice: $e');
         }
-        await prefs.remove('token'); // Hapus dari plain storage demi keamanan
+        if (!kIsWeb) {
+          await prefs.setString('token', token);
+        } else {
+          await prefs.remove('token');
+        }
+      }
+      if (!kIsWeb) {
+        await prefs.setBool('is_logged_in', true);
       }
       if (rawUser != null) {
         await prefs.setString('user', jsonEncode(rawUser));
@@ -246,6 +265,20 @@ class UserSession extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Store last active tab index (sessionStorage on Web, SharedPreferences on mobile)
+  Future<void> setLastTabIndex(int index) async {
+    _lastTabIndex = index;
+    notifyListeners();
+    try {
+      if (kIsWeb) {
+        SessionStorage.setItem('last_tab_index', index.toString());
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setInt('last_tab_index', index);
+      }
+    } catch (_) {}
+  }
+
   /// Clear session on logout
   Future<void> clearSession() async {
     _name = 'Ratna Anindita';
@@ -256,6 +289,7 @@ class UserSession extends ChangeNotifier {
     _userId = null;
     _isVerified = false;
     _isLoggedIn = false;
+    _lastTabIndex = 0;
     notifyListeners();
 
     try {
@@ -263,6 +297,9 @@ class UserSession extends ChangeNotifier {
         await _secureStorage.delete(key: _tokenKey);
       } catch (e) {
         debugPrint('[UserSession] SecureStorage delete notice: $e');
+      }
+      if (kIsWeb) {
+        SessionStorage.removeItem('last_tab_index');
       }
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();

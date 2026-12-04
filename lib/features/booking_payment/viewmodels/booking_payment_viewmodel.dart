@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:mobile_app/core/services/payment_service.dart';
 import 'package:mobile_app/features/agenda/models/presale_tier_model.dart';
 import 'package:mobile_app/features/agenda/repositories/agenda_repository.dart';
 import 'package:mobile_app/features/agenda/repositories/presale_repository.dart';
@@ -13,20 +14,16 @@ import 'package:mobile_app/features/kedai_kopi/models/coupon_model.dart';
 
 /// Enum metode pembayaran pada checkout tiket (disamakan seragam dengan modul Kedai Kopi).
 enum CheckoutPaymentMethod {
-  qris(
-    label: 'QRIS Nasional',
-    description: 'BCA, GoPay, OVO, ShopeePay, Dana, LinkAja',
-    badge: 'INSTAN',
+  midtrans(
+    label: 'Pembayaran Digital (Midtrans)',
+    description:
+        'QRIS, Virtual Account (BCA, BNI, BRI, Mandiri), GoPay, ShopeePay',
+    badge: 'OTOMATIS',
   ),
   cash(
     label: 'Bayar di Kasir (Tunai)',
     description: 'Bayar langsung di loket tiket / meja kasir setelah memesan',
     badge: 'Loket Tiket',
-  ),
-  bankTransfer(
-    label: 'Transfer Bank (Virtual Account)',
-    description: 'BCA, Mandiri, BNI, BRI, Permata',
-    badge: 'VA 24 JAM',
   );
 
   const CheckoutPaymentMethod({
@@ -59,7 +56,7 @@ class BookingCheckoutViewModel extends ChangeNotifier {
   int _ticketQuantity = 1;
   int get ticketQuantity => _ticketQuantity;
 
-  CheckoutPaymentMethod _selectedPaymentMethod = CheckoutPaymentMethod.qris;
+  CheckoutPaymentMethod _selectedPaymentMethod = CheckoutPaymentMethod.midtrans;
   CheckoutPaymentMethod get selectedPaymentMethod => _selectedPaymentMethod;
 
   String _selectedBank = 'bca'; // Bank aktif saat memilih VA
@@ -67,6 +64,15 @@ class BookingCheckoutViewModel extends ChangeNotifier {
 
   bool _isSubmitting = false;
   bool get isSubmitting => _isSubmitting;
+
+  String? _snapUrl;
+  String? get snapUrl => _snapUrl;
+
+  String? _lastOrderId;
+  String? get lastOrderId => _lastOrderId;
+
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
 
   // --- Presale fields ---
   List<PresaleTierModel> _presaleTiers = [];
@@ -235,12 +241,7 @@ class BookingCheckoutViewModel extends ChangeNotifier {
     }
 
     final orderId = 'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}';
-    final isQris = _selectedPaymentMethod == CheckoutPaymentMethod.qris;
     final isCash = _selectedPaymentMethod == CheckoutPaymentMethod.cash;
-
-    final paymentTypeString = isQris
-        ? 'qris'
-        : (isCash ? 'cash' : 'bank_transfer');
 
     if (_isPresaleMode && _selectedPresaleTier != null) {
       final sellRes = await presaleRepository.sellTickets(
@@ -269,50 +270,96 @@ class BookingCheckoutViewModel extends ChangeNotifier {
         : (totalAmount ~/ _ticketQuantity);
     final calculatedGrossAmount = unitPrice * _ticketQuantity;
 
-    final result = await repository.createCharge(
-      orderId: orderId,
-      grossAmount: calculatedGrossAmount,
-      customerName: customerName,
-      customerEmail: customerEmail,
-      customerPhone: customerPhone,
-      paymentType: paymentTypeString,
-      bank: isCash ? 'cash' : _selectedBank,
-      orderType: 'ticket',
-      eventId: eventId,
-      items: [
-        {
-          'id': eventId?.toString() ?? 'TKT',
-          'name': ticketItemName,
-          'price': unitPrice,
-          'quantity': _ticketQuantity,
-        }
-      ],
-      couponCode: (couponCode != null && couponCode.isNotEmpty) ? couponCode : null,
-      userId: userId,
-    );
-
-    // Normalisasi mapping response QRIS dari backend-rbr & Midtrans (termasuk actions)
-    final qrisData = QrisPaymentData.fromMap(result);
-    if (result != null) {
-      if (qrisData.qrCodeUrl != null) {
-        result['qr_code_url'] = qrisData.qrCodeUrl;
-        result['qr_url'] = qrisData.qrCodeUrl;
-      }
-      if (qrisData.qrString != null) {
-        result['qr_string'] = qrisData.qrString;
-      }
+    final Map<String, dynamic>? result;
+    if (isCash) {
+      result = await repository.createCharge(
+        orderId: orderId,
+        grossAmount: calculatedGrossAmount,
+        customerName: customerName,
+        customerEmail: customerEmail,
+        customerPhone: customerPhone,
+        paymentType: 'cash',
+        bank: 'cash',
+        orderType: 'ticket',
+        eventId: eventId,
+        items: [
+          {
+            'id': eventId?.toString() ?? 'TKT',
+            'name': ticketItemName,
+            'price': unitPrice,
+            'quantity': _ticketQuantity,
+          }
+        ],
+        couponCode: (couponCode != null && couponCode.isNotEmpty) ? couponCode : null,
+        userId: userId,
+      );
+    } else {
+      result = await PaymentService.createSnapTransaction(
+        orderId: orderId,
+        grossAmount: calculatedGrossAmount,
+        customerName: customerName,
+        customerEmail: customerEmail,
+        customerPhone: customerPhone,
+        orderType: 'ticket',
+        eventId: eventId,
+        items: [
+          {
+            'id': eventId?.toString() ?? 'TKT',
+            'name': ticketItemName,
+            'price': unitPrice,
+            'quantity': _ticketQuantity,
+          }
+        ],
+        couponCode: (couponCode != null && couponCode.isNotEmpty) ? couponCode : null,
+        userId: userId,
+      );
     }
+
+    final dataMap = result?['data'] is Map
+        ? Map<String, dynamic>.from(result!['data'] as Map)
+        : null;
+    final resolvedSnapUrl = (result?['snap_url'] ??
+            result?['redirect_url'] ??
+            result?['snapUrl'] ??
+            dataMap?['snap_url'] ??
+            dataMap?['redirect_url'] ??
+            dataMap?['snapUrl'])
+        ?.toString()
+        .trim();
+    final resolvedSnapToken = (result?['snap_token'] ??
+            result?['token'] ??
+            dataMap?['snap_token'] ??
+            dataMap?['token'])
+        ?.toString()
+        .trim();
+    final resolvedOrderId = (result?['order_id'] ??
+                dataMap?['order_id'] ??
+                dataMap?['orderId'] ??
+                orderId)
+            ?.toString()
+            .trim() ??
+        orderId;
+
+    _snapUrl = (resolvedSnapUrl != null && resolvedSnapUrl.isNotEmpty)
+        ? resolvedSnapUrl
+        : null;
+    _lastOrderId = resolvedOrderId;
+    _errorMessage = (result == null)
+        ? (PaymentService.lastErrorMessage ?? 'Gagal menghubungi server pembayaran.')
+        : (result['error'] == true
+            ? result['message']?.toString()
+            : null);
 
     _isSubmitting = false;
     notifyListeners();
 
     return {
       'charge_result': result,
-      'order_id': result?['order_id'] ?? orderId,
-      'is_qris': isQris,
+      'order_id': resolvedOrderId,
       'is_cash': isCash,
-      'qr_code_url': qrisData.qrCodeUrl,
-      'qr_string': qrisData.qrString,
+      'snap_token': resolvedSnapToken,
+      'snap_url': resolvedSnapUrl,
+      if (_errorMessage != null) 'message': _errorMessage,
     };
   }
 
@@ -365,6 +412,26 @@ class BookingCheckoutViewModel extends ChangeNotifier {
     }
 
     return null; // valid
+  }
+
+  Map<String, dynamic>? _lastStatusData;
+  Map<String, dynamic>? get lastStatusData => _lastStatusData;
+
+  /// Cek status pembayaran tiket via backend.
+  Future<bool> checkStatus(String orderId) async {
+    final statusData = await repository.checkPaymentStatus(orderId);
+    _lastStatusData = statusData;
+    final txStatus =
+        (statusData?['transaction_status'] ?? '').toString().toLowerCase();
+    final paymentStatus =
+        (statusData?['payment_status'] ?? '').toString().toUpperCase();
+    notifyListeners();
+    return statusData?['is_paid'] == true ||
+        txStatus == 'settlement' ||
+        txStatus == 'capture' ||
+        txStatus == 'paid' ||
+        paymentStatus == 'PAID' ||
+        paymentStatus == 'LUNAS';
   }
 }
 

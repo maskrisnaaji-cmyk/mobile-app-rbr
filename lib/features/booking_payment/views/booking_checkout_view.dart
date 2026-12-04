@@ -6,13 +6,11 @@ import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/features/agenda/models/presale_tier_model.dart';
-import 'package:mobile_app/features/booking_payment/views/qris_payment_view.dart';
-import 'package:mobile_app/features/booking_payment/views/va_payment_view.dart';
 import 'package:mobile_app/features/booking_payment/views/struk_tiket_view.dart';
 import 'package:mobile_app/features/booking_payment/widgets/payment_option_card.dart';
 import 'package:mobile_app/features/booking_payment/viewmodels/booking_payment_viewmodel.dart';
-import 'package:mobile_app/features/booking_payment/models/payment_model.dart';
 import 'package:mobile_app/features/kedai_kopi/models/coupon_model.dart';
+import 'package:mobile_app/features/kedai_kopi/widgets/kedai_midtrans_snap_sheet.dart';
 
 const Color _paymentTerracotta = Color(0xFF8B2B1B);
 
@@ -1267,13 +1265,14 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
           ),
           const SizedBox(height: 12),
           PaymentOptionCard(
-            title: 'QRIS Nasional',
-            badge: 'INSTAN',
-            subtitle: 'BCA, GoPay, OVO, ShopeePay, Dana, LinkAja',
-            isSelected:
-                _viewModel.selectedPaymentMethod == CheckoutPaymentMethod.qris,
+            title: 'Pembayaran Digital (Midtrans)',
+            badge: 'OTOMATIS',
+            subtitle:
+                'QRIS, Virtual Account (BCA, BNI, BRI, Mandiri), GoPay, ShopeePay',
+            isSelected: _viewModel.selectedPaymentMethod ==
+                CheckoutPaymentMethod.midtrans,
             onTap: () =>
-                _viewModel.selectPaymentMethod(CheckoutPaymentMethod.qris),
+                _viewModel.selectPaymentMethod(CheckoutPaymentMethod.midtrans),
           ),
           const SizedBox(height: 8),
           PaymentOptionCard(
@@ -1286,68 +1285,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
             onTap: () =>
                 _viewModel.selectPaymentMethod(CheckoutPaymentMethod.cash),
           ),
-          const SizedBox(height: 8),
-          PaymentOptionCard(
-            title: 'Transfer Bank (Virtual Account)',
-            badge: 'VA 24 JAM',
-            subtitle: 'BCA, BNI, BRI, Mandiri, Permata, CIMB',
-            isSelected: _viewModel.selectedPaymentMethod ==
-                CheckoutPaymentMethod.bankTransfer,
-            onTap: () => _viewModel
-                .selectPaymentMethod(CheckoutPaymentMethod.bankTransfer),
-          ),
-          // ── Sub-panel pemilih bank VA ─────────────────────────────────
-          if (_viewModel.selectedPaymentMethod ==
-              CheckoutPaymentMethod.bankTransfer) ...[
-            const SizedBox(height: 10),
-            _buildBankSelector(),
-          ],
         ],
       ),
-    );
-  }
-
-  static const _kBankOptions = [
-    {'code': 'bca', 'label': 'BCA'},
-    {'code': 'bni', 'label': 'BNI'},
-    {'code': 'bri', 'label': 'BRI'},
-    {'code': 'echannel', 'label': 'Mandiri'},
-    {'code': 'permata', 'label': 'Permata'},
-    {'code': 'cimb', 'label': 'CIMB'},
-  ];
-
-  Widget _buildBankSelector() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: _kBankOptions.map((b) {
-        final isActive = _viewModel.selectedBank == b['code'];
-        return GestureDetector(
-          onTap: () => _viewModel.selectBank(b['code']!),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: isActive
-                  ? AppColors.maroon.withValues(alpha: 0.1)
-                  : AppColors.bgCanvas,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isActive ? AppColors.maroon : AppColors.lightBorder,
-                width: isActive ? 1.5 : 1,
-              ),
-            ),
-            child: Text(
-              b['label']!,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                color: isActive ? AppColors.maroon : AppColors.greyText,
-              ),
-            ),
-          ),
-        );
-      }).toList(),
     );
   }
 
@@ -1518,114 +1457,120 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                 }
 
                 final finalOrderId = result?['order_id'] as String? ?? '';
-                final isQris = result?['is_qris'] as bool? ?? true;
                 final isCash = result?['is_cash'] as bool? ?? false;
-                final badgeText =
-                    '${_viewModel.ticketQuantity} x ${_viewModel.selectedTicketType == 0 ? "Presale" : "Reguler"}';
                 final paidAmount =
                     (chargeResult?['gross_amount'] as num?)?.toInt() ??
                         _finalTotal;
-
-                final qrisData = QrisPaymentData.fromMap(chargeResult);
-                final effectiveQrUrl = qrisData.qrCodeUrl ??
-                    chargeResult?['qr_code_url'] as String? ??
-                    chargeResult?['qr_url'] as String?;
-                final effectiveQrString =
-                    qrisData.qrString ?? chargeResult?['qr_string'] as String?;
-
-                final eTicketView = StrukTiketView(
-                  bookingId: 'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}',
-                  eventTitle: widget.eventTitle,
-                  category: widget.category,
-                  eventTime: widget.time,
-                  eventLocation: widget.location,
-                  buyerName: buyerName,
-                  buyerEmail: buyerEmail,
-                  buyerPhone: buyerPhone,
-                  ticketType: ticketTypeName,
-                  ticketCount: _viewModel.ticketQuantity,
-                  totalPrice: _viewModel.formatRupiah(paidAmount),
-                  paymentMethod: _viewModel.selectedPaymentMethod.label,
-                );
 
                 if (isCash) {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => eTicketView,
-                    ),
-                  );
-                } else if (isQris) {
-                  DateTime? createdAt;
-                  DateTime? expiredAt;
-                  if (chargeResult?['created_at'] != null) {
-                    createdAt = DateTime.tryParse(
-                        chargeResult!['created_at'].toString());
-                  }
-                  if (chargeResult?['expired_at'] != null) {
-                    expiredAt = DateTime.tryParse(
-                        chargeResult!['expired_at'].toString());
-                  }
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => QrisPaymentView(
-                        title: 'Instruksi Pembayaran QRIS',
-                        orderNumber: finalOrderId,
-                        badgeText: badgeText,
-                        totalAmount: _viewModel.formatRupiah(paidAmount),
-                        rawAmount: paidAmount,
-                        qrUrl: effectiveQrUrl,
-                        qrString: effectiveQrString,
-                        buttonLabel: 'CEK STATUS PEMBAYARAN',
-                        nextScreen: eTicketView,
-                        eventId: widget.eventId,
-                        ticketQuantity: _viewModel.ticketQuantity,
-                        customerName: buyerName,
-                        customerEmail: buyerEmail,
-                        createdAt: createdAt,
-                        expiredAt: expiredAt,
+                      builder: (_) => StrukTiketView(
+                        bookingId: 'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}',
+                        eventTitle: widget.eventTitle,
+                        category: widget.category,
+                        eventTime: widget.time,
+                        eventLocation: widget.location,
+                        buyerName: buyerName,
+                        buyerEmail: buyerEmail,
+                        buyerPhone: buyerPhone,
+                        ticketType: ticketTypeName,
+                        ticketCount: _viewModel.ticketQuantity,
+                        totalPrice: _viewModel.formatRupiah(paidAmount),
+                        paymentMethod: _viewModel.selectedPaymentMethod.label,
                       ),
                     ),
                   );
                 } else {
-                  DateTime? createdAt;
-                  DateTime? expiredAt;
-                  if (chargeResult?['created_at'] != null) {
-                    createdAt = DateTime.tryParse(
-                        chargeResult!['created_at'].toString());
-                  }
-                  if (chargeResult?['expired_at'] != null) {
-                    expiredAt = DateTime.tryParse(
-                        chargeResult!['expired_at'].toString());
-                  }
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => VaPaymentView(
-                        title: 'Instruksi Pembayaran VA',
-                        orderNumber: finalOrderId,
-                        badgeText: badgeText,
-                        totalAmount: _viewModel.formatRupiah(paidAmount),
-                        rawAmount: paidAmount,
-                        vaNumber: chargeResult?['va_number'] as String? ??
-                            chargeResult?['permata_va_number'] as String? ??
-                            '—',
-                        bankName:
-                            '${(chargeResult?['bank'] ?? _viewModel.selectedBank).toString().toUpperCase()} Virtual Account',
-                        billerCode: chargeResult?['biller_code'] as String?,
-                        billKey: chargeResult?['bill_key'] as String?,
-                        buttonLabel: 'CEK STATUS PEMBAYARAN',
-                        nextScreen: eTicketView,
-                        eventId: widget.eventId,
-                        ticketQuantity: _viewModel.ticketQuantity,
-                        customerName: buyerName,
-                        customerEmail: buyerEmail,
-                        createdAt: createdAt,
-                        expiredAt: expiredAt,
+                  final chargeData = chargeResult?['data'] is Map
+                      ? Map<String, dynamic>.from(chargeResult!['data'] as Map)
+                      : null;
+                  final snapUrl = (result?['snap_url'] ??
+                          result?['redirect_url'] ??
+                          result?['snapUrl'] ??
+                          _viewModel.snapUrl ??
+                          chargeResult?['snap_url'] ??
+                          chargeResult?['redirect_url'] ??
+                          chargeResult?['snapUrl'] ??
+                          chargeData?['snap_url'] ??
+                          chargeData?['redirect_url'] ??
+                          chargeData?['snapUrl'] ??
+                          '')
+                      .toString()
+                      .trim();
+                  if (snapUrl.isEmpty) {
+                    final serverMsg =
+                        chargeResult?['message']?.toString().trim() ??
+                            result?['message']?.toString().trim() ??
+                            _viewModel.errorMessage?.trim() ??
+                            '';
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          serverMsg.isNotEmpty
+                              ? 'Gagal mendapatkan tautan Midtrans Snap: $serverMsg'
+                              : 'Gagal mendapatkan tautan Midtrans Snap. Silakan coba lagi.',
+                        ),
                       ),
-                    ),
+                    );
+                    return;
+                  }
+
+                  final snapResult = await showKedaiMidtransSnapSheet(
+                    context: context,
+                    redirectUrl: snapUrl,
+                    orderId: finalOrderId,
+                    kedaiOrderCode: finalOrderId,
+                    onCheckStatus: () async {
+                      final isPaid = await _viewModel.checkStatus(finalOrderId);
+                      final statusData = _viewModel.lastStatusData;
+                      final method = statusData?['payment_method']
+                              ?.toString()
+                              .trim() ??
+                          statusData?['payment_type']?.toString().trim();
+                      return <String, dynamic>{
+                        'is_paid': isPaid,
+                        'payment_method':
+                            (method != null && method.isNotEmpty)
+                                ? method
+                                : 'Midtrans',
+                      };
+                    },
                   );
+
+                  if (!context.mounted) return;
+                  if (snapResult?['paid'] == true) {
+                    final actualPaymentMethod =
+                        snapResult?['payment_method']?.toString().trim();
+                    final resolvedPaymentMethod =
+                        (actualPaymentMethod != null &&
+                                actualPaymentMethod.isNotEmpty)
+                            ? actualPaymentMethod
+                            : 'Midtrans';
+                    if (!mounted) return;
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => StrukTiketView(
+                          bookingId: finalOrderId.isNotEmpty
+                              ? finalOrderId
+                              : 'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}',
+                          eventTitle: widget.eventTitle,
+                          category: widget.category,
+                          eventTime: widget.time,
+                          eventLocation: widget.location,
+                          buyerName: buyerName,
+                          buyerEmail: buyerEmail,
+                          buyerPhone: buyerPhone,
+                          ticketType: ticketTypeName,
+                          ticketCount: _viewModel.ticketQuantity,
+                          totalPrice: _viewModel.formatRupiah(paidAmount),
+                          paymentMethod: resolvedPaymentMethod,
+                        ),
+                      ),
+                    );
+                  }
                 }
               },
         style: ElevatedButton.styleFrom(

@@ -7,7 +7,6 @@ import 'package:mobile_app/core/utils/app_validator.dart';
 import 'package:mobile_app/features/auth/viewmodels/auth_viewmodel.dart';
 import 'package:mobile_app/features/auth/views/forgot_password_view.dart';
 import 'package:mobile_app/features/auth/views/register_view.dart';
-import 'package:mobile_app/features/auth/widgets/auth_header_widget.dart';
 import 'package:mobile_app/features/auth/widgets/auth_success_dialog.dart';
 import 'package:mobile_app/features/auth/widgets/auth_text_field.dart';
 import 'package:mobile_app/features/auth/widgets/google_sign_in_button.dart';
@@ -121,7 +120,7 @@ class _LoginViewState extends State<LoginView> {
             child: Container(
               constraints: const BoxConstraints(maxWidth: 430),
               decoration: BoxDecoration(
-                color: AppColors.cream,
+                color: const Color(0xFFF5EFE6),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.4),
@@ -134,8 +133,7 @@ class _LoginViewState extends State<LoginView> {
                 backgroundColor: AppColors.cream,
                 body: SafeArea(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -230,16 +228,12 @@ class _LoginViewState extends State<LoginView> {
                                       ? null
                                       : _handleLogin,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.maroon,
+                                    backgroundColor: const Color(0xFF58131B),
                                     foregroundColor: Colors.white,
-                                    disabledBackgroundColor:
-                                        AppColors.maroon.withValues(alpha: 0.6),
+                                    disabledBackgroundColor: AppColors.maroon.withValues(alpha: 0.6),
                                     disabledForegroundColor: Colors.white70,
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 14),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(10)),
+                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                     elevation: 2,
                                   ),
                                   child: _isFirebaseLoading
@@ -345,10 +339,36 @@ class _LoginViewState extends State<LoginView> {
                                 ),
                               ),
                             ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Footer kecil terpusat
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.auto_stories_outlined,
+                              size: 14,
+                              color: Color(0xFFD8B25A),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Menjaga Warisan & Literasi Nusantara',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                color: const Color(0xFF8C7A6B),
+                              ),
+                            ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),

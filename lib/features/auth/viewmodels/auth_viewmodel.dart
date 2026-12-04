@@ -68,19 +68,34 @@ class AuthViewModel extends ChangeNotifier {
           };
       SessionStorage.setItem(_authUserKey, jsonEncode(userMap));
       SessionStorage.removeItem('last_nav_index');
+
+      await UserSession.instance.setUser(
+        name: user.name,
+        email: user.email,
+        photoUrl: user.photoUrl,
+        token: effectiveToken,
+        rawUser: userMap,
+      );
     } catch (e) {
       debugPrint('[AuthViewModel] Gagal menyimpan sesi auto-login: $e');
     }
   }
 
-  /// Cek sesi tersimpan di SessionStorage dan pulihkan state login
+  /// Cek sesi tersimpan di UserSession / SessionStorage dan pulihkan state login
   Future<bool> tryAutoLogin() async {
     try {
-      // Bersihkan sisa key lama di SharedPreferences (localStorage) agar tidak nyangkut
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_authTokenKey);
-      await prefs.remove(_authUserKey);
-      await prefs.remove('last_nav_index');
+      if (!kIsWeb && UserSession.instance.isLoggedIn) {
+        final session = UserSession.instance;
+        _currentUser = AuthUser(
+          id: session.userId?.toString(),
+          name: session.name,
+          email: session.email,
+          photoUrl: session.photoUrl,
+          token: session.token,
+        );
+        notifyListeners();
+        return true;
+      }
 
       final token = SessionStorage.getItem(_authTokenKey);
       final userJson = SessionStorage.getItem(_authUserKey);

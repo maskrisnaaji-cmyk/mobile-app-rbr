@@ -32,6 +32,13 @@ class StrukPembayaranView extends StatelessWidget {
     this.transactionStatus,
   });
 
+  bool get _isKedaiOrder =>
+      tableName.toLowerCase().contains('meja') ||
+      tableName.toLowerCase().contains('dine-in') ||
+      orderNumber.startsWith('ORD-') ||
+      orderNumber.startsWith('#ORD-') ||
+      orderNumber.startsWith('RBR-KEDAI');
+
   int get _effectiveTotal {
     if (totalPrice != null) return totalPrice!;
     if (cartItems.isNotEmpty) {
@@ -84,7 +91,9 @@ class StrukPembayaranView extends StatelessWidget {
                 },
               ),
               title: Text(
-                'Detail Lokakarya / Resi',
+                _isKedaiOrder
+                    ? 'Detail Pesanan / Resi'
+                    : 'Detail Lokakarya / Resi',
                 style: GoogleFonts.lora(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,

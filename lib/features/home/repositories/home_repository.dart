@@ -29,7 +29,7 @@ class HomeRepositoryImpl implements HomeRepository {
         image: 'assets/images/anjing_anjing_menyerbu_lek_zul.jpg',
       ),
       HomePopularBook(
-        title: 'Laki-Laki Peri',
+        title: 'Laki-Laki Yang Kawin Dengan Peri',
         author: 'Eka Kurniawan',
         shelf: 'Rak 2C',
         coverColor: Color(0xFF513B41),
