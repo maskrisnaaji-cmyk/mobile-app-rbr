@@ -3,114 +3,160 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 
 /// Komponen Header untuk halaman Login & Register
-/// Menampilkan Logo RBR, teks sambutan bernuansa budaya, dan Banner foto cagar budaya RBR
+/// Menampilkan header maroon melengkung dengan tombol kembali, badge EST. 2024,
+/// logo RBR berbingkai emas ganda, dan teks sambutan.
 class AuthHeaderWidget extends StatelessWidget {
+  final String welcomeText;
   final String title;
   final String subtitle;
-  final String? bannerAsset;
+  final String badgeText;
+  final VoidCallback? onBack;
 
   const AuthHeaderWidget({
     super.key,
-    this.title = 'Selamat Datang di Rumah\nBudaya Ratna',
-    this.subtitle = 'Library Cafe | Bookshop | Fortune Telling',
-    this.bannerAsset = 'assets/images/rbr_frontt.jpg',
+    this.welcomeText = 'Selamat Datang di',
+    this.title = 'Rumah Budaya Ratna',
+    this.subtitle = 'LIBRARY CAFE • BOOKSHOP • FORTUNE TELLING',
+    this.badgeText = 'EST. 2024',
+    this.onBack,
   });
+
+  static const Color _maroon = Color(0xFF58141A);
+  static const Color _gold = Color(0xFFD4AF37);
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        const SizedBox(height: 10),
-        // Logo Icon
-        Container(
-          width: 50,
-          height: 50,
-          decoration: const BoxDecoration(
-            color: AppColors.maroon,
-            shape: BoxShape.circle,
-          ),
-          child: ClipOval(
-            child: Image.asset(
-              'assets/images/rbr_front.jpeg',
-              width: 50,
-              height: 50,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.other_houses,
-                color: Colors.white,
-                size: 28,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+      decoration: const BoxDecoration(
+        color: _maroon,
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(28),
+          bottomRight: Radius.circular(28),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Baris atas: tombol bulat transparan kembali di kiri & badge EST. 2024 di kanan
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Material(
+                color: Colors.white.withValues(alpha: 0.12),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onBack ?? () => Navigator.maybePop(context),
+                  child: const SizedBox(
+                    width: 38,
+                    height: 38,
+                    child: Icon(
+                      Icons.arrow_back,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: _gold.withValues(alpha: 0.7),
+                    width: 1,
+                  ),
+                ),
+                child: Text(
+                  badgeText,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.2,
+                    color: _gold,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.lora(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textMain,
-            height: 1.2,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          subtitle,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 11,
-            color: AppColors.textMuted,
-          ),
-        ),
-        const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
-        // Banner Card dengan Foto Asli Rumah Budaya Ratna
-        if (bannerAsset != null)
+          // Tengah: lingkaran logo RBR berlatar krem dengan border ganda warna emas (#D4AF37)
           Container(
-            height: 124,
-            width: double.infinity,
+            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: AppColors.maroonDark,
-              borderRadius: BorderRadius.circular(14),
+              shape: BoxShape.circle,
+              border: Border.all(color: _gold, width: 1.5),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.asset(
-                    bannerAsset!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      color: AppColors.maroonDark,
-                      child: const Center(
-                        child: Icon(
-                          Icons.photo_outlined,
-                          color: Colors.white38,
-                          size: 36,
-                        ),
+            child: Container(
+              width: 68,
+              height: 68,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: AppColors.cream,
+                shape: BoxShape.circle,
+                border: Border.all(color: _gold, width: 1.5),
+              ),
+              child: ClipOval(
+                child: Image.asset(
+                  'assets/images/rbr_front.jpeg',
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const Center(
+                    child: Text(
+                      'RBR',
+                      style: TextStyle(
+                        color: _maroon,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
                       ),
                     ),
                   ),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.35),
-                          Colors.black.withValues(alpha: 0.70),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-      ],
+          const SizedBox(height: 14),
+
+          Text(
+            welcomeText,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              color: Colors.white.withValues(alpha: 0.88),
+            ),
+          ),
+          const SizedBox(height: 4),
+
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.lora(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              fontStyle: FontStyle.italic,
+              color: Colors.white,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.4,
+              color: _gold,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
