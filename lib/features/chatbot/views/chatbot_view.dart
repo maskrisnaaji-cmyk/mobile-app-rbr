@@ -490,6 +490,8 @@ class _ChatbotViewState extends State<ChatbotView>
                 enabled: _viewModel.inputEnabled,
                 maxLines: null,
                 minLines: 1,
+                maxLength: 1000,
+                buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
                 keyboardType: TextInputType.multiline,
                 textCapitalization: TextCapitalization.sentences,
                 style: GoogleFonts.plusJakartaSans(

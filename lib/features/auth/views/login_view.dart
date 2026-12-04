@@ -131,16 +131,64 @@ class _LoginViewState extends State<LoginView> {
                 ],
               ),
               child: Scaffold(
-                backgroundColor: AppColors.cream,
+                backgroundColor: const Color(0xFFFAF6F0),
                 body: SafeArea(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         const AuthHeaderWidget(),
-                        const SizedBox(height: 24),
+                        Transform.translate(
+                          offset: const Offset(0, -24),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFFDF9),
+                                borderRadius: BorderRadius.circular(24),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  // Ornamen garis tipis emas dengan ikon wajik/diamond emas kecil di tengah
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          height: 1,
+                                          color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        child: Transform.rotate(
+                                          angle: 0.785398,
+                                          child: Container(
+                                            width: 7,
+                                            height: 7,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFFD4AF37),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Container(
+                                          height: 1,
+                                          color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 20),
 
                         // Form Validator untuk Email & Password
                         Form(
@@ -349,8 +397,13 @@ class _LoginViewState extends State<LoginView> {
                             ),
                           ],
                         ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
 
-                        // Footer kecil terpusat
+                        // Footer kecil terpusat di atas latar krem
                         Padding(
                           padding: const EdgeInsets.only(bottom: 24),
                           child: Row(
