@@ -155,7 +155,7 @@ class AuthViewModel extends ChangeNotifier {
 
     try {
       final response = await _repository.login(
-        email: email,
+        email: email.trim().toLowerCase(),
         password: password,
       );
       _currentUser = response.user;
@@ -184,7 +184,7 @@ class AuthViewModel extends ChangeNotifier {
     try {
       final response = await _repository.register(
         name: name,
-        email: email,
+        email: email.trim().toLowerCase(),
         phone: phone,
         password: password,
       );

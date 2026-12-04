@@ -68,6 +68,7 @@ class _LoginViewState extends State<LoginView> {
         MaterialPageRoute(builder: (_) => const MainScreen()),
       );
     } on FirebaseAuthException catch (e) {
+      debugPrint('[FirebaseAuth] code: ${e.code}, message: ${e.message}');
       var pesanError = 'Login gagal. Periksa email dan kata sandi.';
       if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
         pesanError = 'Email tidak terdaftar atau kata sandi salah.';

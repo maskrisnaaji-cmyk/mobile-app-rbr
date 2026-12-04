@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -64,29 +65,32 @@ class _KedaiMidtransSnapSheetState extends State<KedaiMidtransSnapSheet>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _paymentViewModel = PaymentStatusViewModel();
-    _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(NavigationDelegate(
-        onNavigationRequest: (request) {
-          final lower = request.url.toLowerCase();
-          if (_looksLikeSuccessfulFinish(lower)) {
-            _checkStatusAndComplete();
-          }
-          if (lower.contains('example.com') ||
-              lower.contains('payment-finish') ||
-              lower.startsWith('http://')) {
-            return NavigationDecision.prevent;
-          }
-          return NavigationDecision.navigate;
-        },
-        onPageStarted: (url) {
-          final lower = url.toLowerCase();
-          if (_looksLikeSuccessfulFinish(lower)) {
-            _checkStatusAndComplete();
-          }
-        },
-      ))
-      ..loadRequest(Uri.parse(ApiConfig.resolveUrl(widget.redirectUrl)));
+    _controller = WebViewController();
+    if (!kIsWeb) {
+      _controller
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setNavigationDelegate(NavigationDelegate(
+          onNavigationRequest: (request) {
+            final lower = request.url.toLowerCase();
+            if (_looksLikeSuccessfulFinish(lower)) {
+              _checkStatusAndComplete();
+            }
+            if (lower.contains('example.com') ||
+                lower.contains('payment-finish') ||
+                lower.startsWith('http://')) {
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
+          },
+          onPageStarted: (url) {
+            final lower = url.toLowerCase();
+            if (_looksLikeSuccessfulFinish(lower)) {
+              _checkStatusAndComplete();
+            }
+          },
+        ));
+    }
+    _controller.loadRequest(Uri.parse(ApiConfig.resolveUrl(widget.redirectUrl)));
   }
 
   @override
@@ -222,6 +226,41 @@ class _KedaiMidtransSnapSheetState extends State<KedaiMidtransSnapSheet>
               ),
             ),
             const Divider(height: 1, color: AppColors.lightBorder),
+            if (kIsWeb)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                color: Colors.amber.shade50,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final uri = Uri.tryParse(
+                              ApiConfig.resolveUrl(widget.redirectUrl));
+                          if (uri != null) {
+                            await launchUrl(uri,
+                                mode: LaunchMode.externalApplication);
+                          }
+                        },
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: const Text('Buka di Tab Baru'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: (_finishing || _isChecking)
+                            ? null
+                            : _checkStatusAndComplete,
+                        icon:
+                            const Icon(Icons.check_circle_outline, size: 16),
+                        label: const Text('Selesai / Cek Status'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             // ── Konten Tengah: WebView Midtrans Snap ──────────────────────
             Expanded(
               child: WebViewWidget(controller: _controller),
