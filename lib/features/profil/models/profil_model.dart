@@ -8,6 +8,7 @@ class UserProfileModel {
   final int borrowedBooksCount;
   final int culturalAgendasCount;
   final int favoriteCollectionsCount;
+  final int reviewsCount;
 
   const UserProfileModel({
     required this.name,
@@ -15,9 +16,10 @@ class UserProfileModel {
     required this.initials,
     this.photoUrl,
     required this.memberId,
-    this.borrowedBooksCount = 12,
-    this.culturalAgendasCount = 8,
-    this.favoriteCollectionsCount = 14,
+    this.borrowedBooksCount = 0,
+    this.culturalAgendasCount = 0,
+    this.favoriteCollectionsCount = 0,
+    this.reviewsCount = 0,
   });
 
   UserProfileModel copyWith({
@@ -29,6 +31,7 @@ class UserProfileModel {
     int? borrowedBooksCount,
     int? culturalAgendasCount,
     int? favoriteCollectionsCount,
+    int? reviewsCount,
   }) {
     return UserProfileModel(
       name: name ?? this.name,
@@ -40,6 +43,7 @@ class UserProfileModel {
       culturalAgendasCount: culturalAgendasCount ?? this.culturalAgendasCount,
       favoriteCollectionsCount:
           favoriteCollectionsCount ?? this.favoriteCollectionsCount,
+      reviewsCount: reviewsCount ?? this.reviewsCount,
     );
   }
 }

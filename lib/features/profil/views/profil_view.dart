@@ -693,7 +693,8 @@ class _ProfilViewState extends State<ProfilView> {
         ProfilMenuCard(
           icon: Icons.bookmark_outline_rounded,
           title: 'Koleksi Favorit',
-          subtitle: '14 karya sastra, manuskrip, & arsip tersimpan',
+          subtitle:
+              '${_viewModel.koleksiSukaCount} karya sastra, manuskrip, & arsip tersimpan',
           onTap: () {
             Navigator.push(
               context,
@@ -705,7 +706,8 @@ class _ProfilViewState extends State<ProfilView> {
         ProfilMenuCard(
           icon: Icons.rate_review_outlined,
           title: 'Ulasan & Diskusi Saya',
-          subtitle: '8 telaah budaya & tanggapan kuratorial naskah',
+          subtitle:
+              '${_viewModel.ulasanCount} telaah budaya & tanggapan kuratorial naskah',
           onTap: () {
             Navigator.push(
               context,

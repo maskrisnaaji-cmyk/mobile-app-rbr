@@ -22,6 +22,10 @@ class ProfilViewModel extends ChangeNotifier {
   String get userEmail => _profile?.email ?? UserSession.instance.email;
   String? get photoUrl => _profile?.photoUrl ?? UserSession.instance.photoUrl;
   String get memberId => _profile?.memberId ?? _memberIdFromSession();
+  int get borrowedBooksCount => _profile?.borrowedBooksCount ?? 0;
+  int get culturalAgendasCount => _profile?.culturalAgendasCount ?? 0;
+  int get koleksiSukaCount => _profile?.favoriteCollectionsCount ?? 0;
+  int get ulasanCount => _profile?.reviewsCount ?? 0;
 
   String _memberIdFromSession() {
     final session = UserSession.instance;
