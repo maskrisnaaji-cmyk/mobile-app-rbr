@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/widgets/user_avatar_widget.dart';
@@ -291,6 +292,9 @@ class _ProfilViewState extends State<ProfilView> {
           ElevatedButton(
             onPressed: () async {
               await _viewModel.logout();
+              try {
+                await FirebaseAuth.instance.signOut();
+              } catch (_) {}
               SessionStorage.removeItem('last_nav_index');
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
@@ -600,10 +604,7 @@ class _ProfilViewState extends State<ProfilView> {
                 ListenableBuilder(
                   listenable: PustakaViewModel.instance,
                   builder: (_, __) {
-                    final favList = PustakaViewModel.instance.favorites;
-                    final dynamicFavCount = favList.isNotEmpty
-                        ? favList.length.toString()
-                        : (profile?.favoriteCollectionsCount.toString() ?? '0');
+                    final dynamicFavCount = _viewModel.favorites.length.toString();
                     return Row(
                       children: [
                         ProfilStatItem(

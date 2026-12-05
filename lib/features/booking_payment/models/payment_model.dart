@@ -23,6 +23,36 @@ class PesananKedaiModel {
     this.billerCode,
     this.billKey,
   });
+
+  factory PesananKedaiModel.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'] ?? json['items_json'];
+    List<String> parsedItems = const [];
+    if (rawItems is List) {
+      parsedItems = rawItems.map((e) {
+        if (e is Map) {
+          final name = e['name'] ?? e['title'] ?? e['menu_name'] ?? '';
+          final qty = e['qty'] ?? e['quantity'] ?? 1;
+          return name.toString().isNotEmpty ? '$name x$qty' : e.toString();
+        }
+        return e.toString();
+      }).toList();
+    } else if (rawItems is String && rawItems.trim().isNotEmpty) {
+      parsedItems = [rawItems];
+    }
+
+    return PesananKedaiModel(
+      orderNumber: (json['order_code'] ?? json['orderNumber'] ?? json['id'] ?? '').toString(),
+      date: (json['created_at'] ?? json['date'] ?? '').toString(),
+      items: parsedItems,
+      total: int.tryParse((json['total_price'] ?? json['total'] ?? json['amount'] ?? 0).toString()) ?? 0,
+      status: (json['status'] ?? 'Menunggu').toString(),
+      meja: (json['table_number'] ?? json['meja'] ?? '-').toString(),
+      payment: (json['payment_method'] ?? json['payment'] ?? 'QRIS').toString(),
+      vaNumber: json['va_number']?.toString() ?? json['vaNumber']?.toString(),
+      billerCode: json['biller_code']?.toString() ?? json['billerCode']?.toString(),
+      billKey: json['bill_key']?.toString() ?? json['billKey']?.toString(),
+    );
+  }
 }
 
 /// Model data untuk item dalam riwayat tiket agenda.
@@ -56,6 +86,24 @@ class TiketAgendaModel {
     this.billerCode,
     this.billKey,
   });
+
+  factory TiketAgendaModel.fromJson(Map<String, dynamic> json) {
+    return TiketAgendaModel(
+      bookingId: (json['ticket_code'] ?? json['bookingId'] ?? json['id'] ?? '').toString(),
+      eventTitle: (json['event_title'] ?? json['eventTitle'] ?? json['title'] ?? '').toString(),
+      category: (json['event_category'] ?? json['category'] ?? 'Agenda Budaya').toString(),
+      eventTime: (json['schedule'] ?? json['event_time'] ?? json['eventTime'] ?? '').toString(),
+      location: (json['event_location'] ?? json['location'] ?? 'Rumah Budaya Ratna').toString(),
+      ticketType: (json['ticket_type'] ?? json['ticketType'] ?? 'Reguler').toString(),
+      ticketCount: int.tryParse((json['quantity'] ?? json['ticket_count'] ?? json['ticketCount'] ?? 1).toString()) ?? 1,
+      totalPrice: (json['total'] ?? json['amount'] ?? json['totalPrice'] ?? '0').toString(),
+      payment: (json['payment_method'] ?? json['payment'] ?? 'QRIS').toString(),
+      status: (json['status'] ?? 'Menunggu').toString(),
+      vaNumber: json['va_number']?.toString() ?? json['vaNumber']?.toString(),
+      billerCode: json['biller_code']?.toString() ?? json['billerCode']?.toString(),
+      billKey: json['bill_key']?.toString() ?? json['billKey']?.toString(),
+    );
+  }
 }
 
 /// Model data untuk hasil response pembayaran QRIS / charge Midtrans.

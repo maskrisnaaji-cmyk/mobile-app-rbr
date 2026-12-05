@@ -6,6 +6,7 @@ import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/features/booking_payment/views/struk_pembayaran_view.dart';
 import 'package:mobile_app/features/booking_payment/viewmodels/booking_payment_viewmodel.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 
 class QrisPaymentView extends StatefulWidget {
   final String title;
@@ -111,6 +112,10 @@ class _QrisPaymentViewState extends State<QrisPaymentView> {
     if (code != null && code.isNotEmpty) {
       await _viewModel.confirmKedaiOrderPayment(code);
     }
+    if (widget.orderNumber.isNotEmpty) {
+      await _viewModel.confirmPayment(widget.orderNumber);
+    }
+    ProfilViewModel().loadProfile();
   }
 
   Future<void> _checkStatus() async {

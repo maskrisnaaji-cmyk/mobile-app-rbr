@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/features/profil/models/profil_model.dart';
 import 'package:mobile_app/features/profil/repositories/profil_repository.dart';
@@ -18,7 +21,17 @@ class ProfilViewModel extends ChangeNotifier {
   UserProfileModel? _profile;
   UserProfileModel? get profile => _profile;
 
-  String get userName => _profile?.name ?? UserSession.instance.name;
+  String get userName {
+    final sessionName = UserSession.instance.name.trim();
+    if (sessionName.isNotEmpty) {
+      return sessionName;
+    }
+    final profileName = _profile?.name.trim() ?? '';
+    if (profileName.isNotEmpty) {
+      return profileName;
+    }
+    return UserSession.instance.name;
+  }
   String get userEmail => _profile?.email ?? UserSession.instance.email;
   String? get photoUrl => _profile?.photoUrl ?? UserSession.instance.photoUrl;
   String get memberId => _profile?.memberId ?? _memberIdFromSession();
@@ -26,6 +39,13 @@ class ProfilViewModel extends ChangeNotifier {
   int get culturalAgendasCount => _profile?.culturalAgendasCount ?? 0;
   int get koleksiSukaCount => _profile?.favoriteCollectionsCount ?? 0;
   int get ulasanCount => _profile?.reviewsCount ?? 0;
+  List<Map<String, dynamic>> get borrowings => _profile?.borrowings ?? const [];
+  List<Map<String, dynamic>> get favorites => _profile?.favorites ?? const [];
+  List<Map<String, dynamic>> get reviews => _profile?.reviews ?? const [];
+  List<Map<String, dynamic>> get orders => _profile?.orders ?? const [];
+  List<Map<String, dynamic>> get tickets => _profile?.tickets ?? const [];
+  double get avgRating => _profile?.avgRating ?? 0.0;
+  int get totalLikes => _profile?.totalLikes ?? 0;
 
   String _memberIdFromSession() {
     final session = UserSession.instance;
@@ -77,6 +97,24 @@ class ProfilViewModel extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> toggleFavorite(dynamic book) async {
+    final email = UserSession.instance.email.trim();
+    final bookId = book?.id?.toString() ?? '';
+    if (email.isEmpty || bookId.isEmpty) return;
+
+    try {
+      await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/users/favorites/toggle'),
+        headers: const {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+          'bookId': bookId,
+        }),
+      );
+      await loadProfile();
+    } catch (_) {}
   }
 
   /// Memilih foto dari galeri dan memperbarui profil pengguna.
@@ -166,6 +204,7 @@ class ProfilViewModel extends ChangeNotifier {
 
     try {
       await repository.logout();
+      _profile = null;
     } finally {
       _isLoading = false;
       notifyListeners();

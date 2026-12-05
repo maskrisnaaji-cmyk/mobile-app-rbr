@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +13,7 @@ import 'package:mobile_app/features/pustaka/views/facsimile_webview_view.dart';
 import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
 import 'package:mobile_app/features/pustaka/views/koleksi_favorit_screen.dart';
 import 'package:mobile_app/features/pustaka/views/peminjaman_buku_screen.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 
 class BookDetailView extends StatefulWidget {
   final Book book;
@@ -54,6 +56,22 @@ class _BookDetailViewState extends State<BookDetailView> {
 
   Future<void> _toggleBookmark() async {
     final nowSaved = await _pustakaViewModel.toggleFavorite(book);
+    final email = (FirebaseAuth.instance.currentUser?.email ?? UserSession.instance.email).trim();
+    if (email.isNotEmpty) {
+      try {
+        final favRes = await http.post(
+          Uri.parse('${ApiConfig.baseUrl}/users/favorites/toggle'),
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'email': email,
+            'bookId': book.id,
+          }),
+        );
+        if (favRes.statusCode >= 200 && favRes.statusCode < 300) {
+          ProfilViewModel().loadProfile();
+        }
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _isBookmarked = nowSaved;
@@ -88,7 +106,7 @@ class _BookDetailViewState extends State<BookDetailView> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => KoleksiFavoritScreen(viewModel: _pustakaViewModel),
+                      builder: (_) => const KoleksiFavoritScreen(),
                     ),
                   );
                 },
@@ -2193,9 +2211,150 @@ class _BookDetailViewState extends State<BookDetailView> {
               color: AppColors.greyText,
             ),
           ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _showReviewModal,
+              icon: const Icon(Icons.rate_review_outlined, size: 16),
+              label: Text(
+                'Tulis Ulasan & Telaah',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.maroon,
+                side: const BorderSide(color: AppColors.maroon),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _showReviewModal() async {
+    int selectedRating = 5;
+    final commentController = TextEditingController();
+    bool isSubmitting = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Tulis Ulasan & Telaah',
+                style: GoogleFonts.lora(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.darkText,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: List.generate(5, (index) {
+                  final star = index + 1;
+                  return IconButton(
+                    onPressed: () => setModalState(() => selectedRating = star),
+                    icon: Icon(
+                      star <= selectedRating ? Icons.star_rounded : Icons.star_outline_rounded,
+                      color: const Color(0xFFFBC02D),
+                      size: 28,
+                    ),
+                  );
+                }),
+              ),
+              TextField(
+                controller: commentController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: 'Tulis catatan telaah atau ulasan Anda...',
+                  hintStyle: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.greyText),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          final email = (FirebaseAuth.instance.currentUser?.email ?? UserSession.instance.email).trim();
+                          if (email.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Silakan login terlebih dahulu untuk mengirim ulasan.')),
+                            );
+                            return;
+                          }
+                          setModalState(() => isSubmitting = true);
+                          try {
+                            final res = await http.post(
+                              Uri.parse('${ApiConfig.baseUrl}/users/reviews'),
+                              headers: const {'Content-Type': 'application/json'},
+                              body: jsonEncode({
+                                'email': email,
+                                'bookId': book.id,
+                                'rating': selectedRating,
+                                'comment': commentController.text.trim(),
+                              }),
+                            );
+                            if (!ctx.mounted) return;
+                            Navigator.pop(ctx);
+                            final isSuccess = res.statusCode >= 200 && res.statusCode < 300;
+                            if (isSuccess) {
+                              ProfilViewModel().loadProfile();
+                            }
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    isSuccess
+                                        ? 'Ulasan berhasil disimpan.'
+                                        : 'Gagal menyimpan ulasan.',
+                                  ),
+                                ),
+                              );
+                            }
+                          } catch (_) {
+                            setModalState(() => isSubmitting = false);
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.maroon,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: Text(isSubmitting ? 'Mengirim...' : 'Kirim Ulasan'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    commentController.dispose();
   }
 
   // --- Section "Karya Terkait" ---

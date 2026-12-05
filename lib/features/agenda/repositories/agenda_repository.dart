@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/user_session.dart';
@@ -121,12 +122,17 @@ class AgendaRepositoryImpl implements AgendaRepository {
     try {
       final userId = UserSession.instance.userId;
       final token = UserSession.instance.token;
+      final fbUser = FirebaseAuth.instance.currentUser;
+      final resolvedEmail = (customerEmail ?? fbUser?.email ?? UserSession.instance.userEmail).trim();
+      final resolvedName = (customerName ?? fbUser?.displayName ?? UserSession.instance.userName).trim();
       final url = Uri.parse('${ApiConfig.eventsUrl}/$eventId/book');
       final payload = {
         'quantity': quantity,
         if (userId != null) 'user_id': userId,
-        if (customerName != null) 'customer_name': customerName,
-        if (customerEmail != null) 'customer_email': customerEmail,
+        if (resolvedName.isNotEmpty) 'customer_name': resolvedName,
+        if (resolvedName.isNotEmpty) 'name': resolvedName,
+        if (resolvedEmail.isNotEmpty) 'customer_email': resolvedEmail,
+        if (resolvedEmail.isNotEmpty) 'email': resolvedEmail,
         if (orderId != null) 'order_id': orderId,
       };
 

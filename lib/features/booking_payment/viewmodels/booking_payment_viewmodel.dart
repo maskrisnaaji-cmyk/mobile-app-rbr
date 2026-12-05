@@ -536,6 +536,10 @@ class PaymentStatusViewModel extends ChangeNotifier {
       orderId: orderId,
     );
   }
+
+  Future<bool> confirmPayment(String orderId) async {
+    return await repository.confirmPayment(orderId);
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -22,6 +22,20 @@ class BookReview {
     this.comments = 0,
   });
 
+  factory BookReview.fromJson(Map<String, dynamic> json) {
+    return BookReview(
+      id: json['id']?.toString(),
+      bookTitle: (json['title'] ?? json['book_title'] ?? json['bookTitle'] ?? 'Tanpa Judul').toString(),
+      author: (json['author'] ?? 'Penulis').toString(),
+      rating: int.tryParse((json['rating'] ?? 5).toString()) ?? 5,
+      date: (json['created_at'] ?? json['date'] ?? '').toString(),
+      reviewText: (json['comment'] ?? json['review_text'] ?? json['reviewText'] ?? '').toString(),
+      curatorReply: json['curator_reply']?.toString() ?? json['curatorReply']?.toString(),
+      likes: int.tryParse((json['likes_count'] ?? json['likes'] ?? 0).toString()) ?? 0,
+      comments: int.tryParse((json['comments_count'] ?? json['comments'] ?? 0).toString()) ?? 0,
+    );
+  }
+
   static List<BookReview> get demoReviews => const [
         BookReview(
           bookTitle: 'Dokumen Jibril',

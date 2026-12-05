@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/payment_service.dart';
@@ -176,11 +177,16 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
     try {
       final userId = UserSession.instance.userId;
       final token = UserSession.instance.token;
+      final fbUser = FirebaseAuth.instance.currentUser;
+      final email = (fbUser?.email ?? UserSession.instance.userEmail).trim();
+      final name = (fbUser?.displayName ?? UserSession.instance.userName).trim();
       final payload = jsonEncode({
         'order_code': orderCode,
         'table_number': tableNumber,
         'payment_method': paymentMethod,
         if (userId != null) 'user_id': userId,
+        if (email.isNotEmpty) 'email': email,
+        if (name.isNotEmpty) 'name': name,
         'items': items
             .map((i) => {
                   'name': i.name,
@@ -227,6 +233,19 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
             'Authorization': 'Bearer $token',
         },
       ).timeout(const Duration(seconds: 10));
+
+      // Konfirmasi status SETTLEMENT ke endpoint /api/payment/confirm
+      try {
+        await http.post(
+          Uri.parse('${ApiConfig.baseUrl}/api/payment/confirm'),
+          headers: {
+            'Content-Type': 'application/json',
+            if (token != null && token.isNotEmpty)
+              'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode({'orderId': orderCode}),
+        ).timeout(const Duration(seconds: 10));
+      } catch (_) {}
       final body = response.body.isNotEmpty ? jsonDecode(response.body) : null;
       final success = response.statusCode == 200 &&
           body is Map<String, dynamic> &&

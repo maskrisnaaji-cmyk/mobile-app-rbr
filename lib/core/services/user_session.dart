@@ -32,6 +32,8 @@ class UserSession extends ChangeNotifier {
 
   String get name => _name;
   String get email => _email;
+  String get userName => _name;
+  String get userEmail => _email;
   String get initials => _initials;
   String? get photoUrl => _photoUrl;
   String? get token => _token;

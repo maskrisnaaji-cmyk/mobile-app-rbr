@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/payment_service.dart';
@@ -48,6 +49,8 @@ abstract class BookingPaymentRepository {
     String? customerEmail,
     String? orderId,
   });
+
+  Future<bool> confirmPayment(String orderId);
 }
 
 /// Implementasi [BookingPaymentRepository] menggunakan [PaymentService].
@@ -111,10 +114,15 @@ class BookingPaymentRepositoryImpl implements BookingPaymentRepository {
     try {
       final userId = UserSession.instance.userId;
       final token = UserSession.instance.token;
+      final fbUser = FirebaseAuth.instance.currentUser;
+      final email = (fbUser?.email ?? UserSession.instance.userEmail).trim();
+      final name = (fbUser?.displayName ?? UserSession.instance.userName).trim();
       final payload = jsonEncode({
         'order_code': orderCode,
         'table_number': tableNumber,
         if (userId != null) 'user_id': userId,
+        if (email.isNotEmpty) 'email': email,
+        if (name.isNotEmpty) 'name': name,
         'items': items,
         'total_price': totalPrice,
       });
@@ -151,6 +159,7 @@ class BookingPaymentRepositoryImpl implements BookingPaymentRepository {
             'Authorization': 'Bearer $token',
         },
       ).timeout(const Duration(seconds: 10));
+      await confirmPayment(orderCode);
       final body = response.body.isNotEmpty ? jsonDecode(response.body) : null;
       final success = response.statusCode == 200 &&
           body is Map<String, dynamic> &&
@@ -181,12 +190,17 @@ class BookingPaymentRepositoryImpl implements BookingPaymentRepository {
     try {
       final userId = UserSession.instance.userId;
       final token = UserSession.instance.token;
+      final fbUser = FirebaseAuth.instance.currentUser;
+      final resolvedEmail = (customerEmail ?? fbUser?.email ?? UserSession.instance.userEmail).trim();
+      final resolvedName = (customerName ?? fbUser?.displayName ?? UserSession.instance.userName).trim();
       final url = Uri.parse('${ApiConfig.eventsUrl}/$eventId/book');
       final payload = jsonEncode({
         'quantity': quantity,
         if (userId != null) 'user_id': userId,
-        if (customerName != null) 'customer_name': customerName,
-        if (customerEmail != null) 'customer_email': customerEmail,
+        if (resolvedName.isNotEmpty) 'customer_name': resolvedName,
+        if (resolvedName.isNotEmpty) 'name': resolvedName,
+        if (resolvedEmail.isNotEmpty) 'customer_email': resolvedEmail,
+        if (resolvedEmail.isNotEmpty) 'email': resolvedEmail,
         if (orderId != null) 'order_id': orderId,
       });
 
@@ -202,6 +216,27 @@ class BookingPaymentRepositoryImpl implements BookingPaymentRepository {
           )
           .timeout(const Duration(seconds: 10));
 
+      return response.statusCode == 200 || response.statusCode == 201;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> confirmPayment(String orderId) async {
+    try {
+      final token = UserSession.instance.token;
+      final response = await http
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/api/payment/confirm'),
+            headers: {
+              'Content-Type': 'application/json',
+              if (token != null && token.isNotEmpty)
+                'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({'orderId': orderId}),
+          )
+          .timeout(const Duration(seconds: 10));
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (_) {
       return false;
