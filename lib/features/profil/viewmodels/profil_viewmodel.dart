@@ -10,9 +10,12 @@ import 'package:mobile_app/features/profil/repositories/profil_repository.dart';
 
 /// ViewModel untuk mengelola seluruh state dan logika interaksi fitur Profil.
 class ProfilViewModel extends ChangeNotifier {
+  static final ProfilViewModel _instance = ProfilViewModel._internal();
+  factory ProfilViewModel({ProfilRepository? repository}) => _instance;
+
   final ProfilRepository repository;
 
-  ProfilViewModel({ProfilRepository? repository})
+  ProfilViewModel._internal({ProfilRepository? repository})
       : repository = repository ?? ProfilRepositoryImpl() {
     UserSession.instance.addListener(_onSessionChanged);
     loadProfile();
@@ -22,15 +25,15 @@ class ProfilViewModel extends ChangeNotifier {
   UserProfileModel? get profile => _profile;
 
   String get userName {
-    final sessionName = UserSession.instance.name.trim();
-    if (sessionName.isNotEmpty) {
-      return sessionName;
-    }
     final profileName = _profile?.name.trim() ?? '';
     if (profileName.isNotEmpty) {
       return profileName;
     }
-    return UserSession.instance.name;
+    final sessionName = UserSession.instance.userName.trim();
+    if (sessionName.isNotEmpty) {
+      return sessionName;
+    }
+    return '';
   }
   String get userEmail => _profile?.email ?? UserSession.instance.email;
   String? get photoUrl => _profile?.photoUrl ?? UserSession.instance.photoUrl;
@@ -60,6 +63,7 @@ class ProfilViewModel extends ChangeNotifier {
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
+  bool _isLoadingProfile = false;
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
@@ -75,26 +79,43 @@ class ProfilViewModel extends ChangeNotifier {
     loadProfile();
   }
 
-  @override
-  void dispose() {
-    UserSession.instance.removeListener(_onSessionChanged);
-    super.dispose();
-  }
-
   /// Memuat profil pengguna, preferensi, dan daftar FAQ dari repositori.
   Future<void> loadProfile() async {
+    if (_isLoadingProfile) return;
+    _isLoadingProfile = true;
+
+    final activeEmail = UserSession.instance.email.trim().toLowerCase();
+    if (_profile != null &&
+        _profile!.email.trim().toLowerCase() != activeEmail) {
+      _profile = null;
+    }
+
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
       _profile = await repository.getUserProfile();
+      if (_profile != null) {
+        final fetchedName = _profile!.name.trim();
+        final fetchedEmail = _profile!.email.trim();
+        if (fetchedName.isNotEmpty || fetchedEmail.isNotEmpty) {
+          await UserSession.instance.updateUser(
+            name: fetchedName.isNotEmpty
+                ? fetchedName
+                : UserSession.instance.userName,
+            email: fetchedEmail.isNotEmpty ? fetchedEmail : null,
+            photoUrl: _profile!.photoUrl,
+          );
+        }
+      }
       _faqs = repository.getFaqList();
       _preferences = repository.getNotificationPreferences();
     } catch (e) {
       _errorMessage = e.toString();
     } finally {
       _isLoading = false;
+      _isLoadingProfile = false;
       notifyListeners();
     }
   }
@@ -204,6 +225,7 @@ class ProfilViewModel extends ChangeNotifier {
 
     try {
       await repository.logout();
+      await UserSession.instance.clearSession();
       _profile = null;
     } finally {
       _isLoading = false;

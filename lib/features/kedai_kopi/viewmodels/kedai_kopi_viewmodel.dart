@@ -19,6 +19,10 @@ class KedaiKopiViewModel extends ChangeNotifier {
   bool _isLoading = true;
   String? _errorMessage;
   int? _selectedTableNumber;
+  bool _isTakeAway = false;
+  int? _activeTableNumber;
+  int _availableTableCount = 8;
+  int _totalTableCount = 8;
   List<KedaiTable> _tables = [];
   String _searchQuery = '';
   int _selectedCategoryIndex = 0;
@@ -94,6 +98,11 @@ class KedaiKopiViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   int? get selectedTableNumber => _selectedTableNumber;
+  bool get isTakeAway => _isTakeAway;
+  int? get activeTableNumber => _activeTableNumber;
+  int get availableTableCount => _availableTableCount;
+  int get totalTableCount => _totalTableCount;
+  bool get hasSelection => _isTakeAway || _selectedTableNumber != null;
   List<KedaiTable> get tables => List.unmodifiable(_tables);
   String get searchQuery => _searchQuery;
   int get selectedCategoryIndex => _selectedCategoryIndex;
@@ -177,13 +186,24 @@ class KedaiKopiViewModel extends ChangeNotifier {
 
   Future<void> fetchTables({bool silent = false}) async {
     try {
-      final tables = await repository.getTables();
-      if (tables.isNotEmpty) {
-        _tables = tables;
-        if (_selectedTableNumber != null &&
-            !_tables.any((table) =>
-                table.number == _selectedTableNumber && table.isAvailable)) {
-          _selectedTableNumber = null;
+      final result = await repository.getTables();
+      if (result.tables.isNotEmpty) {
+        _tables = result.tables;
+        _availableTableCount = result.availableCount;
+        _totalTableCount = result.totalCount;
+
+        if (result.activeTable != null && result.activeTable!.number > 0) {
+          _activeTableNumber = result.activeTable!.number;
+          if (!_isTakeAway && _selectedTableNumber == null) {
+            _selectedTableNumber = _activeTableNumber;
+          }
+        } else {
+          _activeTableNumber = null;
+          if (_selectedTableNumber != null &&
+              !_tables.any((table) =>
+                  table.number == _selectedTableNumber && table.isAvailable)) {
+            _selectedTableNumber = null;
+          }
         }
         notifyListeners();
       }
@@ -304,10 +324,35 @@ class KedaiKopiViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Menyetel nomor meja
+  /// Menyetel nomor meja (Dine In)
   void selectTable(int? tableNumber) {
     _selectedTableNumber = tableNumber;
+    _isTakeAway = false;
     notifyListeners();
+  }
+
+  /// Memilih opsi Take Away / Bawa Pulang
+  void selectTakeAway() {
+    _isTakeAway = true;
+    _selectedTableNumber = null;
+    notifyListeners();
+  }
+
+  /// Mengosongkan meja aktif milik user saat ini
+  Future<bool> releaseActiveTable() async {
+    final tableNum = _activeTableNumber;
+    if (tableNum == null) return false;
+    final formatted = 'Meja ${tableNum.toString().padLeft(2, '0')}';
+    final ok = await repository.releaseTable(tableNumber: formatted);
+    if (ok) {
+      if (_selectedTableNumber == _activeTableNumber) {
+        _selectedTableNumber = null;
+      }
+      _activeTableNumber = null;
+      await fetchTables(silent: true);
+      notifyListeners();
+    }
+    return ok;
   }
 
   /// Menambah jumlah menu ke keranjang (dicegah jika menu berstatus habis)
@@ -429,19 +474,25 @@ class KedaiKopiViewModel extends ChangeNotifier {
   /// Mendaftarkan pesanan baru ke backend kedai (status: UNPAID)
   Future<Map<String, dynamic>?> createKedaiOrder({
     required String orderCode,
-    required String tableNumber,
+    String? tableNumber,
+    String orderType = 'DINE IN',
     required List<CartItem> items,
     required int totalPrice,
     String paymentMethod = 'kasir',
   }) async {
     try {
-      return await repository.createKedaiOrder(
+      final res = await repository.createKedaiOrder(
         orderCode: orderCode,
         tableNumber: tableNumber,
+        orderType: orderType,
         items: items,
         totalPrice: totalPrice,
         paymentMethod: paymentMethod,
       );
+      if (res != null) {
+        await fetchTables(silent: true);
+      }
+      return res;
     } catch (_) {
       return null;
     }

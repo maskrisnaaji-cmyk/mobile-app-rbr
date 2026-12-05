@@ -58,7 +58,9 @@ class NotificationViewModel extends ChangeNotifier {
   /// Memuat notifikasi dari backend/repository
   Future<void> fetchNotifications() async {
     _isLoading = true;
-    notifyListeners();
+    if (hasListeners) {
+      Future.microtask(() => notifyListeners());
+    }
 
     try {
       final res = await _repository.fetchNotifications();

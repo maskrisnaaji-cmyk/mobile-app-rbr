@@ -14,7 +14,8 @@ abstract class KedaiKopiRepository {
   /// Mengambil daftar menu kedai kopi dari backend
   Future<List<MenuModel>> getMenus();
   Future<List<CultureCoupon>> getCoupons();
-  Future<List<KedaiTable>> getTables();
+  Future<KedaiTablesResult> getTables({String? email});
+  Future<bool> releaseTable({required String tableNumber, String? email});
 
   /// Mengirim pesanan meja / charge transaksi kedai
   Future<Map<String, dynamic>?> submitOrder({
@@ -40,7 +41,8 @@ abstract class KedaiKopiRepository {
   /// Mendaftarkan pesanan baru ke backend kedai (status: UNPAID)
   Future<Map<String, dynamic>?> createKedaiOrder({
     required String orderCode,
-    required String tableNumber,
+    String? tableNumber,
+    String orderType = 'DINE IN',
     required List<CartItem> items,
     required int totalPrice,
     String paymentMethod = 'kasir',
@@ -53,10 +55,14 @@ abstract class KedaiKopiRepository {
 /// Implementasi [KedaiKopiRepository]
 class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
   @override
-  Future<List<KedaiTable>> getTables() async {
-    final response = await http
-        .get(Uri.parse(ApiConfig.kedaiTablesUrl))
-        .timeout(const Duration(seconds: 8));
+  Future<KedaiTablesResult> getTables({String? email}) async {
+    final baseUri = Uri.parse(ApiConfig.kedaiTablesUrl);
+    final cleanEmail = (email ?? UserSession.instance.userEmail).trim();
+    final uri = cleanEmail.isNotEmpty
+        ? baseUri.replace(queryParameters: {'email': cleanEmail})
+        : baseUri;
+
+    final response = await http.get(uri).timeout(const Duration(seconds: 8));
     if (response.statusCode != 200) {
       throw Exception('Gagal memuat meja (HTTP ${response.statusCode})');
     }
@@ -64,11 +70,66 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
     final rows = decoded is Map<String, dynamic>
         ? decoded['data'] ?? decoded['tables']
         : decoded;
-    if (rows is! List) return [];
-    return rows
-        .whereType<Map<String, dynamic>>()
-        .map(KedaiTable.fromJson)
-        .toList();
+    final tables = rows is List
+        ? rows
+            .whereType<Map<String, dynamic>>()
+            .map(KedaiTable.fromJson)
+            .toList()
+        : <KedaiTable>[];
+
+    KedaiTable? activeTable;
+    int availableCount = tables.where((t) => t.isAvailable).length;
+    int totalCount = tables.isNotEmpty ? tables.length : 8;
+
+    if (decoded is Map<String, dynamic>) {
+      if (decoded['available_count'] != null) {
+        availableCount =
+            int.tryParse('${decoded['available_count']}') ?? availableCount;
+      }
+      if (decoded['total_count'] != null) {
+        totalCount = int.tryParse('${decoded['total_count']}') ?? totalCount;
+      }
+      if (decoded['active_table'] is Map<String, dynamic>) {
+        activeTable = KedaiTable.fromJson(
+            decoded['active_table'] as Map<String, dynamic>);
+      }
+    }
+
+    return KedaiTablesResult(
+      tables: tables,
+      availableCount: availableCount,
+      totalCount: totalCount,
+      activeTable: activeTable,
+    );
+  }
+
+  @override
+  Future<bool> releaseTable({required String tableNumber, String? email}) async {
+    try {
+      final token = UserSession.instance.token;
+      final cleanEmail = (email ?? UserSession.instance.userEmail).trim();
+      final response = await http
+          .post(
+            Uri.parse('${ApiConfig.kedaiTablesUrl}/release'),
+            headers: {
+              'Content-Type': 'application/json',
+              if (token != null && token.isNotEmpty)
+                'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'table_number': tableNumber,
+              if (cleanEmail.isNotEmpty) 'email': cleanEmail,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        return decoded is Map<String, dynamic> && decoded['success'] == true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -169,7 +230,8 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
   @override
   Future<Map<String, dynamic>?> createKedaiOrder({
     required String orderCode,
-    required String tableNumber,
+    String? tableNumber,
+    String orderType = 'DINE IN',
     required List<CartItem> items,
     required int totalPrice,
     String paymentMethod = 'kasir',
@@ -182,7 +244,9 @@ class KedaiKopiRepositoryImpl implements KedaiKopiRepository {
       final name = (fbUser?.displayName ?? UserSession.instance.userName).trim();
       final payload = jsonEncode({
         'order_code': orderCode,
-        'table_number': tableNumber,
+        'order_type': orderType,
+        if (tableNumber != null && tableNumber.isNotEmpty)
+          'table_number': tableNumber,
         'payment_method': paymentMethod,
         if (userId != null) 'user_id': userId,
         if (email.isNotEmpty) 'email': email,

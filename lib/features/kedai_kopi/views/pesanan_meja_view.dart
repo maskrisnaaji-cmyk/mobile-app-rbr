@@ -991,7 +991,8 @@ class _PesananMejaViewState extends State<PesananMejaView> {
             // 1. Kirim order ke backend kedai (POST /api/kedai/orders)
             final createdOrder = await _viewModel.createKedaiOrder(
               orderCode: cleanOrder,
-              tableNumber: table,
+              tableNumber: _viewModel.isTakeAway ? null : table,
+              orderType: _viewModel.isTakeAway ? 'TAKE AWAY' : 'DINE IN',
               items: items,
               totalPrice: total,
               paymentMethod: isQris ? 'qris' : 'va',
@@ -1173,7 +1174,8 @@ class _PesananMejaViewState extends State<PesananMejaView> {
           // 1. Daftarkan pesanan kasir / tunai ke backend (POST /api/kedai/orders)
           final createdOrder = await _viewModel.createKedaiOrder(
             orderCode: orderNo,
-            tableNumber: table,
+            tableNumber: _viewModel.isTakeAway ? null : table,
+            orderType: _viewModel.isTakeAway ? 'TAKE AWAY' : 'DINE IN',
             items: items,
             totalPrice: total,
             paymentMethod: 'cash',
