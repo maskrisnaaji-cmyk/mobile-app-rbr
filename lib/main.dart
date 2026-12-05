@@ -9,7 +9,24 @@ import 'package:mobile_app/features/home/views/main_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  if (kIsWeb) {
+    try {
+      await Firebase.initializeApp(
+        options: const FirebaseOptions(
+          apiKey: 'AIzaSyAAKm2qOGk_rOL99mAjdfOlejWg7GPk-1w',
+          appId: '1:168887649734:android:a0f18c003324c05dbf1ec7',
+          messagingSenderId: '168887649734',
+          projectId: 'rumah-budaya-ratna-8a624',
+          storageBucket: 'rumah-budaya-ratna-8a624.firebasestorage.app',
+          authDomain: 'rumah-budaya-ratna-8a624.firebaseapp.com',
+        ),
+      );
+    } catch (e) {
+      debugPrint('[Firebase Web] Init error: $e');
+    }
+  } else {
+    await Firebase.initializeApp();
+  }
   runApp(const MyApp());
 
   // ── Global Error Handling (Mencegah Force Close) ────────────

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -156,6 +157,50 @@ class AuthRepositoryImpl implements AuthRepository {
     required String email,
     required String password,
   }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: normalizedEmail,
+        password: password,
+      );
+      return await _loginBackend(email: normalizedEmail, password: password);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'invalid-credential' ||
+          e.code == 'user-not-found' ||
+          e.code == 'wrong-password') {
+        AuthResponse backendResponse;
+        try {
+          backendResponse = await _loginBackend(
+            email: normalizedEmail,
+            password: password,
+          );
+        } catch (_) {
+          throw Exception('Email tidak terdaftar atau kata sandi salah.');
+        }
+
+        try {
+          await FirebaseAuth.instance.createUserWithEmailAndPassword(
+            email: normalizedEmail,
+            password: password,
+          );
+        } on FirebaseAuthException catch (createError) {
+          debugPrint(
+            'Firebase createUserWithEmailAndPassword fallback error: ${createError.code}',
+          );
+        }
+
+        return backendResponse;
+      }
+
+      throw Exception(e.message ?? 'Gagal masuk dengan Firebase.');
+    }
+  }
+
+  Future<AuthResponse> _loginBackend({
+    required String email,
+    required String password,
+  }) async {
     final uri = Uri.parse(_loginUrl);
     final bodyStr = jsonEncode({
       'email': email,
@@ -219,12 +264,36 @@ class AuthRepositoryImpl implements AuthRepository {
     required String phone,
     required String password,
   }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+
+    try {
+      await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: normalizedEmail,
+        password: password,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'email-already-in-use') {
+        try {
+          await FirebaseAuth.instance.signInWithEmailAndPassword(
+            email: normalizedEmail,
+            password: password,
+          );
+        } on FirebaseAuthException catch (signInError) {
+          debugPrint(
+            'Firebase signInWithEmailAndPassword fallback error: ${signInError.code}',
+          );
+        }
+      } else {
+        throw Exception(e.message ?? 'Gagal mendaftarkan akun ke Firebase.');
+      }
+    }
+
     final response = await _client.post(
       Uri.parse(_registerUrl),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'name': name,
-        'email': email,
+        'email': normalizedEmail,
         'phone': phone,
         'password': password,
       }),
@@ -237,11 +306,11 @@ class AuthRepositoryImpl implements AuthRepository {
       final user = data['user'];
 
       String resolvedName = name;
-      String resolvedEmail = email;
+      String resolvedEmail = normalizedEmail;
 
       if (user is Map) {
         resolvedName = user['name']?.toString() ?? name;
-        resolvedEmail = user['email']?.toString() ?? email;
+        resolvedEmail = user['email']?.toString() ?? normalizedEmail;
       }
 
       await UserSession.instance.setUser(
