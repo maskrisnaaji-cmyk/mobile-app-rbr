@@ -5,6 +5,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/payment_service.dart';
 import 'package:mobile_app/features/booking_payment/viewmodels/booking_payment_viewmodel.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 
 /// Layar Snap untuk checkout kedai.
 /// Status PAID hanya dikirim setelah backend mengonfirmasi settlement/paid.
@@ -102,6 +103,9 @@ class _MidtransSnapPaymentViewState extends State<MidtransSnapPaymentView>
     final confirmed = await _confirmIfSettled();
     if (!mounted) return;
     if (confirmed) {
+      await _paymentViewModel.confirmPayment(widget.kedaiOrderCode);
+      ProfilViewModel().loadProfile();
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(

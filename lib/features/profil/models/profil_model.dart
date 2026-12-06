@@ -9,6 +9,13 @@ class UserProfileModel {
   final int culturalAgendasCount;
   final int favoriteCollectionsCount;
   final int reviewsCount;
+  final List<Map<String, dynamic>> borrowings;
+  final List<Map<String, dynamic>> favorites;
+  final List<Map<String, dynamic>> reviews;
+  final List<Map<String, dynamic>> orders;
+  final List<Map<String, dynamic>> tickets;
+  final double avgRating;
+  final int totalLikes;
 
   const UserProfileModel({
     required this.name,
@@ -20,6 +27,13 @@ class UserProfileModel {
     this.culturalAgendasCount = 0,
     this.favoriteCollectionsCount = 0,
     this.reviewsCount = 0,
+    this.borrowings = const [],
+    this.favorites = const [],
+    this.reviews = const [],
+    this.orders = const [],
+    this.tickets = const [],
+    this.avgRating = 0.0,
+    this.totalLikes = 0,
   });
 
   UserProfileModel copyWith({

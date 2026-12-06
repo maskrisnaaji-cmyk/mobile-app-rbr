@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:mobile_app/core/services/user_session.dart';
@@ -48,7 +49,11 @@ class AuthViewModel extends ChangeNotifier {
   static const String _authUserKey = 'auth_user';
 
   /// Simpan token dan data user ke SessionStorage untuk auto-login dalam sesi tab/aplikasi
-  Future<void> _saveAuthSession(AuthUser? user, String? token) async {
+  Future<void> _saveAuthSession(
+    AuthUser? user,
+    String? token, {
+    String authProvider = 'manual',
+  }) async {
     if (user == null) return;
     try {
       final effectiveToken = (token != null && token.isNotEmpty)
@@ -57,15 +62,18 @@ class AuthViewModel extends ChangeNotifier {
       if (effectiveToken.isNotEmpty) {
         SessionStorage.setItem(_authTokenKey, effectiveToken);
       }
-      final userMap = user.rawUser ??
-          <String, dynamic>{
-            if (user.id != null) 'id': user.id,
-            'name': user.name,
-            'email': user.email,
-            if (user.phone != null) 'phone': user.phone,
-            if (user.photoUrl != null) 'photoUrl': user.photoUrl,
-            if (user.googleId != null) 'googleId': user.googleId,
-          };
+      final userMap = <String, dynamic>{
+        ...(user.rawUser ??
+            <String, dynamic>{
+              if (user.id != null) 'id': user.id,
+              'name': user.name,
+              'email': user.email,
+              if (user.phone != null) 'phone': user.phone,
+              if (user.photoUrl != null) 'photoUrl': user.photoUrl,
+              if (user.googleId != null) 'googleId': user.googleId,
+            }),
+        'authProvider': authProvider,
+      };
       SessionStorage.setItem(_authUserKey, jsonEncode(userMap));
       SessionStorage.removeItem('last_nav_index');
 
@@ -74,6 +82,7 @@ class AuthViewModel extends ChangeNotifier {
         email: user.email,
         photoUrl: user.photoUrl,
         token: effectiveToken,
+        authProvider: authProvider,
         rawUser: userMap,
       );
     } catch (e) {
@@ -117,6 +126,7 @@ class AuthViewModel extends ChangeNotifier {
         email: restoredUser.email,
         photoUrl: restoredUser.photoUrl,
         token: token,
+        authProvider: decoded['authProvider']?.toString() ?? 'manual',
         rawUser: decoded,
       );
 
@@ -159,7 +169,14 @@ class AuthViewModel extends ChangeNotifier {
         password: password,
       );
       _currentUser = response.user;
-      await _saveAuthSession(response.user, response.token);
+      try {
+        await FirebaseAuth.instance.signOut();
+      } catch (_) {}
+      await _saveAuthSession(
+        response.user,
+        response.token,
+        authProvider: 'manual',
+      );
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
@@ -188,8 +205,42 @@ class AuthViewModel extends ChangeNotifier {
         phone: phone,
         password: password,
       );
-      _currentUser = response.user;
-      await _saveAuthSession(response.user, response.token);
+      final effectiveName = (response.user?.name.trim().isNotEmpty ?? false)
+          ? response.user!.name.trim()
+          : name.trim();
+      final effectiveEmail = (response.user?.email.trim().isNotEmpty ?? false)
+          ? response.user!.email.trim()
+          : email.trim().toLowerCase();
+      final effectiveUser = response.user != null
+          ? AuthUser(
+              id: response.user!.id,
+              name: effectiveName,
+              email: effectiveEmail,
+              phone: response.user!.phone ?? phone,
+              photoUrl: response.user!.photoUrl,
+              googleId: response.user!.googleId,
+              token: response.user!.token ?? response.token,
+              rawUser: {
+                ...?response.user!.rawUser,
+                'name': effectiveName,
+                'email': effectiveEmail,
+              },
+            )
+          : AuthUser(
+              name: effectiveName,
+              email: effectiveEmail,
+              phone: phone,
+              token: response.token,
+            );
+      _currentUser = effectiveUser;
+      try {
+        await FirebaseAuth.instance.signOut();
+      } catch (_) {}
+      await _saveAuthSession(
+        effectiveUser,
+        response.token,
+        authProvider: 'manual',
+      );
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
@@ -229,7 +280,11 @@ class AuthViewModel extends ChangeNotifier {
           googleId: googleUser.id,
         );
         _currentUser = response.user;
-        await _saveAuthSession(response.user, response.token);
+        await _saveAuthSession(
+          response.user,
+          response.token,
+          authProvider: 'google',
+        );
         return true;
       }
       return false;

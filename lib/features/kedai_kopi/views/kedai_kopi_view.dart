@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/widgets/user_avatar_widget.dart';
 import 'package:mobile_app/features/kedai_kopi/viewmodels/kedai_kopi_viewmodel.dart';
@@ -140,6 +141,70 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.pop(context, -1),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: _viewModel.isTakeAway
+                              ? AppColors.maroon.withValues(alpha: 0.1)
+                              : const Color(0xFFFDF8F5),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: _viewModel.isTakeAway
+                                ? AppColors.maroon
+                                : AppColors.lightBorder,
+                            width: _viewModel.isTakeAway ? 1.8 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.takeout_dining_outlined,
+                              color: _viewModel.isTakeAway
+                                  ? AppColors.maroon
+                                  : AppColors.darkText,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Take Away / Bawa Pulang',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: _viewModel.isTakeAway
+                                          ? AppColors.maroon
+                                          : AppColors.darkText,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Ambil di Meja Barista tanpa mengunci meja',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      color: AppColors.greyText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: _viewModel.isTakeAway
+                                  ? AppColors.maroon
+                                  : AppColors.greyText,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -149,28 +214,42 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                         crossAxisCount: 4,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
-                        childAspectRatio: 1.05,
+                        childAspectRatio: 0.95,
                       ),
                       itemBuilder: (context, index) {
                         final table = tables[index];
-                        final isSelected = table.number == currentSelected;
+                        final isMine = table
+                            .isOccupiedBy(UserSession.instance.userEmail);
+                        final isSelected = !_viewModel.isTakeAway &&
+                            table.number == currentSelected;
                         final isAvailable = table.isAvailable;
+                        final canSelect = isAvailable || isMine;
                         final color = isSelected
                             ? AppColors.maroon
+                            : isMine
+                                ? AppColors.maroon
+                                : isAvailable
+                                    ? AppColors.accentGreen
+                                    : const Color(0xFFE5E7EB);
+                        final statusLabel = isMine
+                            ? 'Meja Anda'
                             : isAvailable
-                                ? AppColors.accentGreen
-                                : const Color(0xFFE5E7EB);
+                                ? 'Kosong'
+                                : (table.occupiedSince != null &&
+                                        table.occupiedSince!.isNotEmpty)
+                                    ? 'Terisi • sejak ${table.occupiedSince}'
+                                    : 'Terisi';
 
                         return InkWell(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: isAvailable
+                          onTap: canSelect
                               ? () => Navigator.pop(context, table.number)
                               : null,
                           child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
                             decoration: BoxDecoration(
                               color: color.withValues(
-                                  alpha:
-                                      isAvailable || isSelected ? 0.12 : 0.7),
+                                  alpha: canSelect || isSelected ? 0.12 : 0.7),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                   color: color, width: isSelected ? 2 : 1),
@@ -180,10 +259,10 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                               children: [
                                 Icon(
                                   Icons.table_restaurant_outlined,
-                                  color: isAvailable || isSelected
+                                  color: canSelect || isSelected
                                       ? color
                                       : AppColors.greyText,
-                                  size: 22,
+                                  size: 20,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -191,16 +270,22 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: isAvailable || isSelected
+                                    color: canSelect || isSelected
                                         ? color
                                         : AppColors.greyText,
                                   ),
                                 ),
                                 Text(
-                                  isAvailable ? 'Kosong' : 'Terisi',
+                                  statusLabel,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 9,
-                                    color: isAvailable || isSelected
+                                    fontSize: 8.5,
+                                    fontWeight: isMine
+                                        ? FontWeight.w700
+                                        : FontWeight.normal,
+                                    color: canSelect || isSelected
                                         ? color
                                         : AppColors.greyText,
                                   ),
@@ -221,7 +306,49 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
     );
 
     if (selectedTable != null && mounted) {
-      _viewModel.selectTable(selectedTable);
+      if (selectedTable == -1) {
+        _viewModel.selectTakeAway();
+      } else {
+        _viewModel.selectTable(selectedTable);
+      }
+    }
+  }
+
+  Future<void> _confirmReleaseTable() async {
+    final tableNum = _viewModel.activeTableNumber;
+    if (tableNum == null) return;
+    final formatted = 'Meja ${tableNum.toString().padLeft(2, '0')}';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'Tinggalkan $formatted?',
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Meja akan dikosongkan dan tersedia kembali untuk pengunjung lain.',
+          style: GoogleFonts.plusJakartaSans(fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.maroon,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, Tinggalkan'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      await _viewModel.releaseActiveTable();
     }
   }
 
@@ -377,55 +504,96 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.chair_alt_rounded,
-                                      color: AppColors.maroon, size: 20),
-                                  const SizedBox(width: 10),
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'KEDAI & GALERI',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.greyText,
-                                          letterSpacing: 0.8,
-                                        ),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.chair_alt_rounded,
+                                        color: AppColors.maroon, size: 20),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'KEDAI & GALERI',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.greyText,
+                                              letterSpacing: 0.8,
+                                            ),
+                                          ),
+                                          Text(
+                                            vm.activeTableNumber != null &&
+                                                    !vm.isTakeAway
+                                                ? 'Anda sedang menempati Meja ${vm.activeTableNumber.toString().padLeft(2, '0')}'
+                                                : vm.isTakeAway
+                                                    ? 'Pesanan Take Away • Ambil di Meja Barista'
+                                                    : vm.selectedTableNumber !=
+                                                            null
+                                                        ? 'Meja No. ${vm.selectedTableNumber.toString().padLeft(2, '0')}'
+                                                        : 'Tersedia ${vm.availableTableCount} dari ${vm.totalTableCount} meja kosong',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.darkText,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      Text(
-                                        vm.selectedTableNumber == null
-                                            ? 'Pilih nomor meja'
-                                            : 'Meja No. ${vm.selectedTableNumber.toString().padLeft(2, '0')}',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.darkText,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                              Row(
-                                children: [
-                                  Text(
-                                    vm.selectedTableNumber == null
-                                        ? 'Lihat meja'
-                                        : 'Ganti meja',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.maroon,
+                              if (vm.activeTableNumber != null && !vm.isTakeAway)
+                                TextButton(
+                                  onPressed: _confirmReleaseTable,
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    foregroundColor: AppColors.maroon,
+                                    backgroundColor:
+                                        AppColors.maroon.withValues(alpha: 0.1),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
                                     ),
                                   ),
-                                  const SizedBox(width: 2),
-                                  const Icon(Icons.chevron_right_rounded,
-                                      color: AppColors.maroon, size: 18),
-                                ],
-                              ),
+                                  child: Text(
+                                    'Tinggalkan Meja',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                )
+                              else
+                                Row(
+                                  children: [
+                                    Text(
+                                      vm.isTakeAway
+                                          ? 'Ubah'
+                                          : vm.selectedTableNumber == null
+                                              ? 'Pilih meja'
+                                              : 'Ganti meja',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.maroon,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    const Icon(Icons.chevron_right_rounded,
+                                        color: AppColors.maroon, size: 18),
+                                  ],
+                                ),
                             ],
                           ),
                         ),
@@ -637,11 +805,11 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
                             onTap: () {
-                              if (vm.selectedTableNumber == null) {
+                              if (!vm.hasSelection) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: const Text(
-                                        'Silakan pilih meja yang kosong terlebih dahulu.'),
+                                        'Silakan pilih meja atau Take Away terlebih dahulu.'),
                                     action: SnackBarAction(
                                       label: 'PILIH MEJA',
                                       onPressed: _showTableSelection,
@@ -659,8 +827,9 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                                 MaterialPageRoute(
                                   builder: (context) => PesananMejaView(
                                     cartItems: cartItems,
-                                    tableName:
-                                        'Meja No. ${vm.selectedTableNumber.toString().padLeft(2, '0')}',
+                                    tableName: vm.isTakeAway
+                                        ? 'Take Away'
+                                        : 'Meja No. ${vm.selectedTableNumber.toString().padLeft(2, '0')}',
                                     orderNumber:
                                         '#ORD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7, 12)}',
                                     viewModel: _viewModel,
@@ -693,7 +862,7 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(
-                                        '${vm.totalItems} Item • ${vm.selectedTableNumber == null ? 'Pilih meja' : 'Meja ${vm.selectedTableNumber.toString().padLeft(2, '0')}'}',
+                                        '${vm.totalItems} Item • ${vm.isTakeAway ? 'Take Away' : (vm.selectedTableNumber == null ? 'Pilih meja' : 'Meja ${vm.selectedTableNumber.toString().padLeft(2, '0')}')}',
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 11,
                                           color: Colors.white70,

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/di/injection.dart';
+import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/features/home/models/home_model.dart';
 import 'package:mobile_app/features/home/viewmodels/home_viewmodel.dart';
 import 'package:mobile_app/features/notification/viewmodels/notification_viewmodel.dart';
 import 'package:mobile_app/features/notification/views/notification_view.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 import 'package:mobile_app/features/profil/views/tentang_view.dart';
 import 'package:mobile_app/features/pustaka/models/book_model.dart';
 import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
@@ -27,6 +29,7 @@ class BerandaView extends StatefulWidget {
 
 class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
   late final HomeViewModel _viewModel;
+  final ProfilViewModel _profilViewModel = ProfilViewModel();
   final NotificationViewModel _notificationViewModel = NotificationViewModel.instance;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
@@ -39,6 +42,16 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _viewModel = widget.viewModel ?? AppInjection.createHomeViewModel();
     _notificationViewModel.fetchNotifications();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final activeEmail = UserSession.instance.userEmail.trim().toLowerCase();
+      final loadedEmail =
+          (_profilViewModel.profile?.email ?? '').trim().toLowerCase();
+      if (_profilViewModel.profile == null ||
+          (activeEmail.isNotEmpty && loadedEmail != activeEmail)) {
+        _profilViewModel.loadProfile();
+      }
+    });
   }
 
   @override
@@ -126,57 +139,72 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
 
                           // Kanan: Pill Profil + Tombol Notifikasi
                           Flexible(
-                            child: GestureDetector(
-                              onTap: () => widget.onNavigateTab?.call(4),
-                              child: Container(
-                                padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFAF6F0),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: const Color(0xFFE8DFD3),
+                            child: ListenableBuilder(
+                              listenable: _profilViewModel,
+                              builder: (context, _) {
+                                final rawName =
+                                    _profilViewModel.userName.trim().isNotEmpty
+                                        ? _profilViewModel.userName.trim()
+                                        : UserSession.instance.userName.trim();
+                                final displayName = rawName.isNotEmpty
+                                    ? rawName
+                                    : _viewModel.userName;
+                                final initials =
+                                    UserSession.parseInitials(displayName);
+                                return GestureDetector(
+                                  onTap: () => widget.onNavigateTab?.call(4),
+                                  child: Container(
+                                    padding:
+                                        const EdgeInsets.fromLTRB(4, 4, 10, 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFAF6F0),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: const Color(0xFFE8DFD3),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 24,
+                                          height: 24,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF58131B),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: const Color(0xFFD8B25A)
+                                                  .withValues(alpha: 0.5),
+                                            ),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            initials,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            displayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF2B211E),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 24,
-                                      height: 24,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF58131B),
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: const Color(0xFFD8B25A)
-                                              .withValues(alpha: 0.5),
-                                        ),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        _viewModel.userInitials,
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Flexible(
-                                      child: Text(
-                                        _viewModel.userName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF2B211E),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                                );
+                              },
                             ),
                           ),
                           const SizedBox(width: 8),

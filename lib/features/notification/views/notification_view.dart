@@ -18,7 +18,9 @@ class _NotificationViewState extends State<NotificationView> {
   @override
   void initState() {
     super.initState();
-    _viewModel.fetchNotifications();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _viewModel.fetchNotifications();
+    });
   }
 
   @override

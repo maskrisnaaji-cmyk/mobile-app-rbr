@@ -7,6 +7,7 @@ import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/payment_service.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/features/booking_payment/viewmodels/booking_payment_viewmodel.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 
 /// Membuka Pop-Up Modal Bottom Sheet Midtrans Snap khusus alur Kedai Kopi.
 /// Mengembalikan map `{'paid': true, 'payment_method': ...}` jika pembayaran berhasil diverifikasi lunas.
@@ -148,6 +149,7 @@ class _KedaiMidtransSnapSheetState extends State<KedaiMidtransSnapSheet>
       final confirmed = await _confirmIfSettled();
       if (!mounted) return;
       if (confirmed) {
+        ProfilViewModel().loadProfile();
         Navigator.of(context).pop(<String, dynamic>{
           'paid': true,
           'payment_method': _confirmedPaymentMethod,

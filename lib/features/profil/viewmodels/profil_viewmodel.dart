@@ -1,15 +1,21 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/features/profil/models/profil_model.dart';
 import 'package:mobile_app/features/profil/repositories/profil_repository.dart';
 
 /// ViewModel untuk mengelola seluruh state dan logika interaksi fitur Profil.
 class ProfilViewModel extends ChangeNotifier {
+  static final ProfilViewModel _instance = ProfilViewModel._internal();
+  factory ProfilViewModel({ProfilRepository? repository}) => _instance;
+
   final ProfilRepository repository;
 
-  ProfilViewModel({ProfilRepository? repository})
+  ProfilViewModel._internal({ProfilRepository? repository})
       : repository = repository ?? ProfilRepositoryImpl() {
     UserSession.instance.addListener(_onSessionChanged);
     loadProfile();
@@ -18,7 +24,17 @@ class ProfilViewModel extends ChangeNotifier {
   UserProfileModel? _profile;
   UserProfileModel? get profile => _profile;
 
-  String get userName => _profile?.name ?? UserSession.instance.name;
+  String get userName {
+    final profileName = _profile?.name.trim() ?? '';
+    if (profileName.isNotEmpty) {
+      return profileName;
+    }
+    final sessionName = UserSession.instance.userName.trim();
+    if (sessionName.isNotEmpty) {
+      return sessionName;
+    }
+    return '';
+  }
   String get userEmail => _profile?.email ?? UserSession.instance.email;
   String? get photoUrl => _profile?.photoUrl ?? UserSession.instance.photoUrl;
   String get memberId => _profile?.memberId ?? _memberIdFromSession();
@@ -26,6 +42,13 @@ class ProfilViewModel extends ChangeNotifier {
   int get culturalAgendasCount => _profile?.culturalAgendasCount ?? 0;
   int get koleksiSukaCount => _profile?.favoriteCollectionsCount ?? 0;
   int get ulasanCount => _profile?.reviewsCount ?? 0;
+  List<Map<String, dynamic>> get borrowings => _profile?.borrowings ?? const [];
+  List<Map<String, dynamic>> get favorites => _profile?.favorites ?? const [];
+  List<Map<String, dynamic>> get reviews => _profile?.reviews ?? const [];
+  List<Map<String, dynamic>> get orders => _profile?.orders ?? const [];
+  List<Map<String, dynamic>> get tickets => _profile?.tickets ?? const [];
+  double get avgRating => _profile?.avgRating ?? 0.0;
+  int get totalLikes => _profile?.totalLikes ?? 0;
 
   String _memberIdFromSession() {
     final session = UserSession.instance;
@@ -40,6 +63,7 @@ class ProfilViewModel extends ChangeNotifier {
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
+  bool _isLoadingProfile = false;
 
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
@@ -55,28 +79,63 @@ class ProfilViewModel extends ChangeNotifier {
     loadProfile();
   }
 
-  @override
-  void dispose() {
-    UserSession.instance.removeListener(_onSessionChanged);
-    super.dispose();
-  }
-
   /// Memuat profil pengguna, preferensi, dan daftar FAQ dari repositori.
   Future<void> loadProfile() async {
+    if (_isLoadingProfile) return;
+    _isLoadingProfile = true;
+
+    final activeEmail = UserSession.instance.email.trim().toLowerCase();
+    if (_profile != null &&
+        _profile!.email.trim().toLowerCase() != activeEmail) {
+      _profile = null;
+    }
+
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
       _profile = await repository.getUserProfile();
+      if (_profile != null) {
+        final fetchedName = _profile!.name.trim();
+        final fetchedEmail = _profile!.email.trim();
+        if (fetchedName.isNotEmpty || fetchedEmail.isNotEmpty) {
+          await UserSession.instance.updateUser(
+            name: fetchedName.isNotEmpty
+                ? fetchedName
+                : UserSession.instance.userName,
+            email: fetchedEmail.isNotEmpty ? fetchedEmail : null,
+            photoUrl: _profile!.photoUrl,
+          );
+        }
+      }
       _faqs = repository.getFaqList();
       _preferences = repository.getNotificationPreferences();
     } catch (e) {
       _errorMessage = e.toString();
     } finally {
       _isLoading = false;
+      _isLoadingProfile = false;
       notifyListeners();
     }
+  }
+
+  Future<void> toggleFavorite(dynamic book) async {
+    final email = UserSession.instance.email.trim();
+    final bookId = book?.id?.toString() ?? '';
+    if (email.isEmpty || bookId.isEmpty) return;
+
+    try {
+      await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/users/favorites/toggle'),
+        headers: const {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+          'bookId': bookId,
+        }),
+      );
+      await loadProfile();
+    } catch (_) {}
   }
 
   /// Memilih foto dari galeri dan memperbarui profil pengguna.
@@ -166,6 +225,8 @@ class ProfilViewModel extends ChangeNotifier {
 
     try {
       await repository.logout();
+      await UserSession.instance.clearSession();
+      _profile = null;
     } finally {
       _isLoading = false;
       notifyListeners();

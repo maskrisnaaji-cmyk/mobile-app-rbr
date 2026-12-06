@@ -6,11 +6,11 @@ import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/features/booking_payment/models/payment_model.dart';
 import 'package:mobile_app/features/booking_payment/views/struk_pembayaran_view.dart';
 import 'package:mobile_app/features/booking_payment/views/struk_tiket_view.dart';
-import 'package:mobile_app/features/booking_payment/viewmodels/booking_payment_viewmodel.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 
 /// Halaman Riwayat Pesanan & Tiket
 class RiwayatPesananScreen extends StatefulWidget {
-  final RiwayatPesananViewModel? viewModel;
+  final ProfilViewModel? viewModel;
 
   const RiwayatPesananScreen({super.key, this.viewModel});
 
@@ -21,12 +21,13 @@ class RiwayatPesananScreen extends StatefulWidget {
 class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  late final RiwayatPesananViewModel _viewModel;
+  late final ProfilViewModel _viewModel;
 
   @override
   void initState() {
     super.initState();
-    _viewModel = widget.viewModel ?? RiwayatPesananViewModel();
+    _viewModel = widget.viewModel ?? ProfilViewModel();
+    _viewModel.loadProfile();
     _tabController = TabController(length: 2, vsync: this);
   }
 
@@ -82,12 +83,17 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
             ],
           ),
         ),
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            _buildPesananKedaiTab(),
-            _buildTiketAgendaTab(),
-          ],
+        body: ListenableBuilder(
+          listenable: _viewModel,
+          builder: (context, _) {
+            return TabBarView(
+              controller: _tabController,
+              children: [
+                _buildPesananKedaiTab(),
+                _buildTiketAgendaTab(),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -95,7 +101,9 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
 
   // ─── TAB 1: Pesanan Kedai ────────────────────────────────────────────────
   Widget _buildPesananKedaiTab() {
-    final list = _viewModel.pesananKedai;
+    final list = _viewModel.orders
+        .map((m) => PesananKedaiModel.fromJson(m))
+        .toList();
     if (list.isEmpty) {
       return _buildEmptyState(
         icon: Icons.receipt_long_outlined,
@@ -113,8 +121,20 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     );
   }
 
+  String _formatRupiah(int amount) {
+    final str = amount.toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < str.length; i++) {
+      if (i > 0 && (str.length - i) % 3 == 0) {
+        buffer.write('.');
+      }
+      buffer.write(str[i]);
+    }
+    return 'Rp $buffer';
+  }
+
   Widget _buildKedaiCard(PesananKedaiModel order) {
-    final total = _viewModel.formatRupiah(order.total);
+    final total = _formatRupiah(order.total);
     final items = order.items.join(', ');
     return Container(
       decoration: BoxDecoration(
@@ -243,7 +263,9 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
 
   // ─── TAB 2: Tiket Agenda ────────────────────────────────────────────────
   Widget _buildTiketAgendaTab() {
-    final list = _viewModel.tiketAgenda;
+    final list = _viewModel.tickets
+        .map((m) => TiketAgendaModel.fromJson(m))
+        .toList();
     if (list.isEmpty) {
       return _buildEmptyState(
         icon: Icons.confirmation_num_outlined,

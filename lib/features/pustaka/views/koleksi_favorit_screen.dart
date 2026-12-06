@@ -5,11 +5,11 @@ import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/core/widgets/user_avatar_widget.dart';
 import 'package:mobile_app/features/pustaka/models/book_model.dart';
 import 'package:mobile_app/features/pustaka/models/favorite_model.dart';
-import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 import 'package:mobile_app/features/pustaka/views/book_detail_view.dart';
 
 class KoleksiFavoritScreen extends StatefulWidget {
-  final PustakaViewModel? viewModel;
+  final ProfilViewModel? viewModel;
 
   const KoleksiFavoritScreen({super.key, this.viewModel});
 
@@ -18,7 +18,7 @@ class KoleksiFavoritScreen extends StatefulWidget {
 }
 
 class _KoleksiFavoritScreenState extends State<KoleksiFavoritScreen> {
-  late final PustakaViewModel _viewModel;
+  late final ProfilViewModel _viewModel;
   int _selectedFilter = 0;
   final List<String> _filters = ['Semua', 'Naskah Drama', 'Manuskrip & Arsip', 'Prosa Budaya'];
   bool _isSearchOpen = false;
@@ -28,8 +28,8 @@ class _KoleksiFavoritScreenState extends State<KoleksiFavoritScreen> {
   @override
   void initState() {
     super.initState();
-    _viewModel = widget.viewModel ?? PustakaViewModel();
-    _viewModel.fetchFavorites();
+    _viewModel = widget.viewModel ?? ProfilViewModel();
+    _viewModel.loadProfile();
   }
 
   @override
@@ -43,9 +43,9 @@ class _KoleksiFavoritScreenState extends State<KoleksiFavoritScreen> {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
-        final favorites = _viewModel.favorites.isNotEmpty
-            ? _viewModel.favorites
-            : FavoriteBook.demoFavorites;
+        final favorites = _viewModel.favorites
+            .map((m) => FavoriteBook.fromJson(m))
+            .toList();
 
         final filteredList = favorites.where((item) {
           final matchCategory = _selectedFilter == 0
@@ -238,37 +238,28 @@ class _KoleksiFavoritScreenState extends State<KoleksiFavoritScreen> {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () {
-            Book targetBook;
-            try {
-              targetBook = _viewModel.allBooks.firstWhere(
-                (b) =>
-                    b.title.toLowerCase().trim() == item.title.toLowerCase().trim() ||
-                    (item.bookId != null && b.id == item.bookId),
-              );
-            } catch (_) {
-              targetBook = Book(
-                id: item.bookId ?? '',
-                title: item.title,
-                author: item.author,
-                coverImage: item.coverImage ?? '',
-                status: 'TERSEDIA',
-                shelfLocation: item.shelf,
-                category: item.category,
-                year: item.year,
-                pageCount: '150',
-                language: 'IDN',
-                condition: 'Baik',
-                synopsis: item.desc,
-                rating: item.rating,
-                reviewCount: 50,
-              );
-            }
+            final targetBook = Book(
+              id: item.bookId ?? '',
+              title: item.title,
+              author: item.author,
+              coverImage: item.coverImage ?? '',
+              status: 'TERSEDIA',
+              shelfLocation: item.shelf,
+              category: item.category,
+              year: item.year,
+              pageCount: '150',
+              language: 'IDN',
+              condition: 'Baik',
+              synopsis: item.desc,
+              rating: item.rating,
+              reviewCount: 50,
+            );
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => BookDetailView(book: targetBook),
               ),
-            ).then((_) => _viewModel.fetchFavorites());
+            ).then((_) => _viewModel.loadProfile());
           },
           child: Padding(
             padding: const EdgeInsets.all(14),

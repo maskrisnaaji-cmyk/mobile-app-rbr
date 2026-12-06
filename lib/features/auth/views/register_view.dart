@@ -5,6 +5,7 @@ import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/utils/app_validator.dart';
 import 'package:mobile_app/features/auth/viewmodels/auth_viewmodel.dart';
 import 'package:mobile_app/features/auth/widgets/auth_success_dialog.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 
 class RegisterView extends StatefulWidget {
   final AuthViewModel? viewModel;
@@ -72,6 +73,8 @@ class _RegisterViewState extends State<RegisterView> {
     if (!mounted) return;
 
     if (success) {
+      await ProfilViewModel().loadProfile();
+      if (!mounted) return;
       await showAuthSuccessDialog(
         context: context,
         title: 'Akun Berhasil Dibuat!',

@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/di/injection.dart';
@@ -11,6 +10,7 @@ import 'package:mobile_app/features/auth/widgets/auth_header_widget.dart';
 import 'package:mobile_app/features/auth/widgets/auth_success_dialog.dart';
 import 'package:mobile_app/features/auth/widgets/auth_text_field.dart';
 import 'package:mobile_app/features/auth/widgets/google_sign_in_button.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 import 'package:mobile_app/features/home/views/main_screen.dart';
 
 class LoginView extends StatefulWidget {
@@ -57,30 +57,24 @@ class _LoginViewState extends State<LoginView> {
     });
 
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
+      final success = await _viewModel.login(email, password);
       if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const MainScreen()),
-      );
-    } on FirebaseAuthException catch (e) {
-      debugPrint('[FirebaseAuth] code: ${e.code}, message: ${e.message}');
-      var pesanError = 'Login gagal. Periksa email dan kata sandi.';
-      if (e.code == 'user-not-found' || e.code == 'invalid-credential') {
-        pesanError = 'Email tidak terdaftar atau kata sandi salah.';
-      } else if (e.code == 'wrong-password') {
-        pesanError = 'Kata sandi salah.';
+
+      if (success) {
+        await ProfilViewModel().loadProfile();
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const MainScreen()),
+        );
+      } else {
+        final pesanError =
+            _viewModel.errorMessage ?? 'Login gagal. Periksa email dan kata sandi.';
+        setState(() => _firebaseError = pesanError);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(pesanError)),
+        );
       }
-
-      if (!mounted) return;
-      setState(() => _firebaseError = pesanError);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(pesanError)),
-      );
     } finally {
       if (mounted) {
         setState(() => _isFirebaseLoading = false);
@@ -96,6 +90,8 @@ class _LoginViewState extends State<LoginView> {
     if (!mounted) return;
 
     if (success) {
+      await ProfilViewModel().loadProfile();
+      if (!mounted) return;
       await showAuthSuccessDialog(
         context: context,
         userName: _viewModel.currentUser?.name,

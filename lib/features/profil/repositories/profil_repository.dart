@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:http/http.dart' as http;
+import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/features/profil/models/profil_model.dart';
 
@@ -30,13 +34,104 @@ class ProfilRepositoryImpl implements ProfilRepository {
     if (!session.isInitialized) {
       await session.init();
     }
+
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    final activeEmail = (firebaseUser?.email?.trim().isNotEmpty == true)
+        ? firebaseUser!.email!.trim()
+        : session.email.trim();
+    final activeName = (firebaseUser?.displayName?.trim().isNotEmpty == true)
+        ? firebaseUser!.displayName!.trim()
+        : session.name.trim();
+    final activeUserId = session.userId?.toString().trim() ?? '';
+
+    try {
+      final queryParams = <String, String>{};
+      if (activeEmail.isNotEmpty) {
+        queryParams['email'] = activeEmail;
+      } else if (activeUserId.isNotEmpty) {
+        queryParams['userId'] = activeUserId;
+      }
+      if (activeName.isNotEmpty) {
+        queryParams['name'] = activeName;
+      }
+
+      if (queryParams.isNotEmpty) {
+        final uri = Uri.parse('${ApiConfig.baseUrl}/users/realtime-profile')
+            .replace(queryParameters: queryParams);
+        final response = await http.get(uri).timeout(const Duration(seconds: 8));
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body) as Map<String, dynamic>;
+          final user = (data['user'] as Map<String, dynamic>?) ?? {};
+          final stats = (data['stats'] as Map<String, dynamic>?) ?? {};
+
+          final name = (user['name']?.toString().trim().isNotEmpty == true)
+              ? user['name'].toString().trim()
+              : (activeName.isNotEmpty ? activeName : 'Anggota RBR');
+          final email = (user['email']?.toString().trim().isNotEmpty == true)
+              ? user['email'].toString().trim()
+              : activeEmail;
+          final memberCode =
+              (user['member_code']?.toString().trim().isNotEmpty == true)
+                  ? user['member_code'].toString().trim()
+                  : _memberIdFor(user['id'] ?? activeUserId, email);
+
+          List<Map<String, dynamic>> toMapList(dynamic raw) {
+            if (raw is List) {
+              return raw
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList();
+            }
+            return const [];
+          }
+
+          return UserProfileModel(
+            name: name,
+            email: email,
+            initials: _computeInitials(name),
+            photoUrl: session.photoUrl ?? firebaseUser?.photoURL,
+            memberId: memberCode,
+            borrowedBooksCount: (stats['borrowedCount'] as num?)?.toInt() ?? 0,
+            culturalAgendasCount: (stats['eventCount'] as num?)?.toInt() ?? 0,
+            favoriteCollectionsCount:
+                (stats['favoriteCount'] as num?)?.toInt() ?? 0,
+            reviewsCount: (stats['reviewCount'] as num?)?.toInt() ?? 0,
+            borrowings: toMapList(data['borrowings']),
+            favorites: toMapList(data['favorites']),
+            reviews: toMapList(data['reviews']),
+            orders: toMapList(data['orders']),
+            tickets: toMapList(data['tickets']),
+            avgRating: (data['avgRating'] as num?)?.toDouble() ?? 0.0,
+            totalLikes: (data['totalLikes'] as num?)?.toInt() ?? 0,
+          );
+        }
+      }
+    } catch (_) {
+      // Fallback ke data sesi lokal dengan statistik 0 jika jaringan gagal
+    }
+
+    final fallbackName = activeName.isNotEmpty ? activeName : session.name;
+    final fallbackEmail = activeEmail.isNotEmpty ? activeEmail : session.email;
     return UserProfileModel(
-      name: session.name,
-      email: session.email,
-      initials: session.initials,
-      photoUrl: session.photoUrl,
-      memberId: _memberIdFor(session.userId, session.email),
+      name: fallbackName,
+      email: fallbackEmail,
+      initials: _computeInitials(fallbackName),
+      photoUrl: session.photoUrl ?? firebaseUser?.photoURL,
+      memberId: _memberIdFor(session.userId, fallbackEmail),
     );
+  }
+
+  String _computeInitials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'RB';
+    if (parts.length == 1) {
+      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+    }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   String _memberIdFor(dynamic userId, String email) {

@@ -4,11 +4,11 @@ import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/core/widgets/user_avatar_widget.dart';
 import 'package:mobile_app/features/pustaka/models/review_model.dart';
-import 'package:mobile_app/features/pustaka/viewmodels/pustaka_viewmodel.dart';
+import 'package:mobile_app/features/profil/viewmodels/profil_viewmodel.dart';
 import 'package:mobile_app/features/pustaka/widgets/review_card_widget.dart';
 
 class UlasanDiskusiScreen extends StatefulWidget {
-  final PustakaViewModel? viewModel;
+  final ProfilViewModel? viewModel;
 
   const UlasanDiskusiScreen({super.key, this.viewModel});
 
@@ -17,13 +17,13 @@ class UlasanDiskusiScreen extends StatefulWidget {
 }
 
 class _UlasanDiskusiScreenState extends State<UlasanDiskusiScreen> {
-  late final PustakaViewModel _viewModel;
+  late final ProfilViewModel _viewModel;
 
   @override
   void initState() {
     super.initState();
-    _viewModel = widget.viewModel ?? PustakaViewModel();
-    _viewModel.fetchReviews();
+    _viewModel = widget.viewModel ?? ProfilViewModel();
+    _viewModel.loadProfile();
   }
 
   @override
@@ -31,9 +31,9 @@ class _UlasanDiskusiScreenState extends State<UlasanDiskusiScreen> {
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) {
-        final reviews = _viewModel.reviews.isNotEmpty
-            ? _viewModel.reviews
-            : BookReview.demoReviews;
+        final reviews = _viewModel.reviews
+            .map((m) => BookReview.fromJson(m))
+            .toList();
 
         return MobileFrame(
           child: Scaffold(
@@ -72,7 +72,7 @@ class _UlasanDiskusiScreenState extends State<UlasanDiskusiScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Ringkasan Aktivitas Telaah
-                  _buildSummaryHeader(reviews.length),
+                  _buildSummaryHeader(reviews),
                   const SizedBox(height: 18),
 
                   Text(
@@ -86,12 +86,51 @@ class _UlasanDiskusiScreenState extends State<UlasanDiskusiScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  ...reviews.map(
-                    (review) => Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: ReviewCardWidget(review: review),
+                  if (reviews.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.lightBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.rate_review_outlined,
+                            size: 36,
+                            color: AppColors.greyText.withValues(alpha: 0.6),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Belum ada ulasan atau telaah budaya.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.darkText,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Ulasan yang Anda tulis pada koleksi pustaka akan tampil di sini.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              color: AppColors.greyText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ...reviews.map(
+                      (review) => Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: ReviewCardWidget(review: review),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -101,7 +140,14 @@ class _UlasanDiskusiScreenState extends State<UlasanDiskusiScreen> {
     );
   }
 
-  Widget _buildSummaryHeader(int reviewCount) {
+  Widget _buildSummaryHeader(List<BookReview> reviews) {
+    final reviewCount = reviews.length;
+    final avgRating = reviewCount == 0
+        ? '0.0'
+        : (reviews.fold<double>(0, (sum, r) => sum + r.rating) / reviewCount)
+            .toStringAsFixed(1);
+    final totalLikes = reviews.fold<int>(0, (sum, r) => sum + r.likes);
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -121,9 +167,9 @@ class _UlasanDiskusiScreenState extends State<UlasanDiskusiScreen> {
         children: [
           _buildStatItem('Total Ulasan', '$reviewCount', Icons.rate_review_outlined),
           Container(height: 36, width: 1, color: AppColors.lightBorder),
-          _buildStatItem('Rerata Rating', '4.8', Icons.star_rounded, isStar: true),
+          _buildStatItem('Rerata Rating', avgRating, Icons.star_rounded, isStar: true),
           Container(height: 36, width: 1, color: AppColors.lightBorder),
-          _buildStatItem('Apresiasi', '28 Suka', Icons.thumb_up_alt_outlined),
+          _buildStatItem('Apresiasi', '$totalLikes Suka', Icons.thumb_up_alt_outlined),
         ],
       ),
     );

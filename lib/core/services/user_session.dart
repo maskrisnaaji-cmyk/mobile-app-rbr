@@ -19,9 +19,10 @@ class UserSession extends ChangeNotifier {
   );
   static const _tokenKey = 'secure_token';
 
-  String _name = 'Ratna Anindita';
-  String _email = 'ratna.anindita@budaya.id';
-  String _initials = 'RA';
+  String _name = '';
+  String _email = '';
+  String _authProvider = '';
+  String _initials = '';
   String? _photoUrl;
   String? _token;
   dynamic _userId;
@@ -30,8 +31,30 @@ class UserSession extends ChangeNotifier {
   bool _isInitialized = false;
   int _lastTabIndex = 0;
 
-  String get name => _name;
-  String get email => _email;
+  String get name => userName;
+  String get email => userEmail;
+  String get userName {
+    if (_name.isNotEmpty) return _name;
+    if (kIsWeb) {
+      return SessionStorage.getItem('userName') ?? '';
+    }
+    return _name;
+  }
+
+  String get userEmail {
+    if (_email.isNotEmpty) return _email;
+    if (kIsWeb) {
+      return SessionStorage.getItem('userEmail') ?? '';
+    }
+    return _email;
+  }
+  String get authProvider {
+    if (_authProvider.isNotEmpty) return _authProvider;
+    if (kIsWeb) {
+      return SessionStorage.getItem('authProvider') ?? '';
+    }
+    return _authProvider;
+  }
   String get initials => _initials;
   String? get photoUrl => _photoUrl;
   String? get token => _token;
@@ -78,6 +101,7 @@ class UserSession extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final savedName = prefs.getString('userName');
       final savedEmail = prefs.getString('userEmail');
+      final savedAuthProvider = prefs.getString('authProvider');
       final savedPhotoUrl = prefs.getString('userPhotoUrl');
 
       // Ambil token dari FlutterSecureStorage; fallback ke SharedPreferences jika migrasi
@@ -93,6 +117,18 @@ class UserSession extends ChangeNotifier {
 
       String? resolvedName = savedName;
       String? resolvedEmail = savedEmail;
+      String? resolvedAuthProvider = savedAuthProvider;
+      if (kIsWeb) {
+        if (resolvedName == null || resolvedName.trim().isEmpty) {
+          resolvedName = SessionStorage.getItem('userName');
+        }
+        if (resolvedEmail == null || resolvedEmail.trim().isEmpty) {
+          resolvedEmail = SessionStorage.getItem('userEmail');
+        }
+        if (resolvedAuthProvider == null || resolvedAuthProvider.trim().isEmpty) {
+          resolvedAuthProvider = SessionStorage.getItem('authProvider');
+        }
+      }
       String? resolvedPhotoUrl = savedPhotoUrl;
       dynamic resolvedUserId;
       bool resolvedIsVerified = false;
@@ -117,6 +153,11 @@ class UserSession extends ChangeNotifier {
                 userMap['email'] != null) {
               resolvedEmail = userMap['email'].toString();
             }
+            if ((resolvedAuthProvider == null ||
+                    resolvedAuthProvider.trim().isEmpty) &&
+                userMap['authProvider'] != null) {
+              resolvedAuthProvider = userMap['authProvider'].toString();
+            }
             if ((resolvedPhotoUrl == null || resolvedPhotoUrl.trim().isEmpty) &&
                 userMap['photoUrl'] != null) {
               resolvedPhotoUrl = userMap['photoUrl'].toString();
@@ -131,6 +172,10 @@ class UserSession extends ChangeNotifier {
       }
       if (resolvedEmail != null && resolvedEmail.trim().isNotEmpty) {
         _email = resolvedEmail.trim();
+      }
+      if (resolvedAuthProvider != null &&
+          resolvedAuthProvider.trim().isNotEmpty) {
+        _authProvider = resolvedAuthProvider.trim();
       }
       if (resolvedPhotoUrl != null && resolvedPhotoUrl.trim().isNotEmpty) {
         _photoUrl = resolvedPhotoUrl.trim();
@@ -161,12 +206,16 @@ class UserSession extends ChangeNotifier {
     String? email,
     String? token,
     String? photoUrl,
+    String authProvider = 'manual',
     Map<String, dynamic>? rawUser,
   }) async {
     _name = name.trim();
     _initials = parseInitials(_name);
     if (email != null && email.trim().isNotEmpty) {
       _email = email.trim();
+    }
+    if (authProvider.trim().isNotEmpty) {
+      _authProvider = authProvider.trim();
     }
     if (token != null) {
       _token = token;
@@ -189,10 +238,22 @@ class UserSession extends ChangeNotifier {
     notifyListeners();
 
     try {
+      if (kIsWeb) {
+        SessionStorage.setItem('userName', _name);
+        if (_email.isNotEmpty) {
+          SessionStorage.setItem('userEmail', _email);
+        }
+        if (_authProvider.isNotEmpty) {
+          SessionStorage.setItem('authProvider', _authProvider);
+        }
+      }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('userName', _name);
       if (email != null && email.trim().isNotEmpty) {
         await prefs.setString('userEmail', _email);
+      }
+      if (_authProvider.isNotEmpty) {
+        await prefs.setString('authProvider', _authProvider);
       }
       if (_photoUrl != null && _photoUrl!.trim().isNotEmpty) {
         await prefs.setString('userPhotoUrl', _photoUrl!);
@@ -242,10 +303,22 @@ class UserSession extends ChangeNotifier {
     notifyListeners();
 
     try {
+      if (kIsWeb) {
+        SessionStorage.setItem('userName', _name);
+        if (_email.isNotEmpty) {
+          SessionStorage.setItem('userEmail', _email);
+        }
+        if (_authProvider.isNotEmpty) {
+          SessionStorage.setItem('authProvider', _authProvider);
+        }
+      }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('userName', _name);
       if (email != null && email.trim().isNotEmpty) {
         await prefs.setString('userEmail', _email);
+      }
+      if (_authProvider.isNotEmpty) {
+        await prefs.setString('authProvider', _authProvider);
       }
       if (photoUrl != null && photoUrl.trim().isNotEmpty) {
         await prefs.setString('userPhotoUrl', _photoUrl!);
@@ -281,9 +354,10 @@ class UserSession extends ChangeNotifier {
 
   /// Clear session on logout
   Future<void> clearSession() async {
-    _name = 'Ratna Anindita';
-    _email = 'ratna.anindita@budaya.id';
-    _initials = 'RA';
+    _name = '';
+    _email = '';
+    _authProvider = '';
+    _initials = '';
     _photoUrl = null;
     _token = null;
     _userId = null;
@@ -300,6 +374,9 @@ class UserSession extends ChangeNotifier {
       }
       if (kIsWeb) {
         SessionStorage.removeItem('last_tab_index');
+        SessionStorage.removeItem('userName');
+        SessionStorage.removeItem('userEmail');
+        SessionStorage.removeItem('authProvider');
       }
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
