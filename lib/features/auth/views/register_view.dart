@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/di/injection.dart';
 import 'package:mobile_app/core/theme/colors.dart';
@@ -60,7 +61,8 @@ class _RegisterViewState extends State<RegisterView> {
 
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
-    final phone = _phoneController.text.trim();
+    final phone =
+        _phoneController.text.trim().replaceFirst(RegExp(r'^0+'), '');
     final password = _passwordController.text;
 
     final success = await _viewModel.register(
@@ -352,8 +354,48 @@ class _RegisterViewState extends State<RegisterView> {
                                 child: TextFormField(
                                   controller: _phoneController,
                                   keyboardType: TextInputType.phone,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    TextInputFormatter.withFunction(
+                                      (oldValue, newValue) {
+                                        final cleaned = newValue.text
+                                            .replaceFirst(RegExp(r'^0+'), '');
+                                        if (cleaned == newValue.text) {
+                                          return newValue;
+                                        }
+                                        final removed =
+                                            newValue.text.length - cleaned.length;
+                                        final newOffset =
+                                            (newValue.selection.baseOffset -
+                                                    removed)
+                                                .clamp(0, cleaned.length);
+                                        return TextEditingValue(
+                                          text: cleaned,
+                                          selection: TextSelection.collapsed(
+                                            offset: newOffset,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    LengthLimitingTextInputFormatter(12),
+                                  ],
                                   decoration: _inputDecoration('812-3456-7890', Icons.phone_outlined),
-                                  validator: AppValidator.validatePhone,
+                                  validator: (val) {
+                                    final raw = val?.trim() ?? '';
+                                    if (raw.isEmpty) {
+                                      return AppValidator.validatePhone(val);
+                                    }
+                                    final digits = raw
+                                        .replaceAll(RegExp(r'\D'), '')
+                                        .replaceFirst(RegExp(r'^0+'), '');
+                                    if (digits.length < 9) {
+                                      return 'Nomor telepon minimal 9 digit';
+                                    }
+                                    if (digits.length > 12) {
+                                      return 'Nomor telepon maksimal 12 digit';
+                                    }
+                                    return null;
+                                  },
                                 ),
                               ),
                             ],

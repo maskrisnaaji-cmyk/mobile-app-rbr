@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile_app/core/services/user_session.dart';
@@ -65,9 +66,9 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
   void initState() {
     super.initState();
     _viewModel = widget.viewModel ?? BookingCheckoutViewModel();
-    _nameController = TextEditingController(text: 'Budi Santoso');
-    _emailController = TextEditingController(text: 'budi.santoso@gmail.com');
-    _phoneController = TextEditingController(text: '0812-3456-7890');
+    _nameController = TextEditingController(text: UserSession.instance.name);
+    _emailController = TextEditingController(text: UserSession.instance.email);
+    _phoneController = TextEditingController();
 
     // Jika eventId ada, coba load presale tiers
     if (widget.eventId != null) {
@@ -77,6 +78,17 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
     }
     _loadCoupons();
     _loadUserVerifiedStatus();
+  }
+
+  String _normalizePhone(String raw) {
+    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('62')) {
+      digits = '0${digits.substring(2)}';
+    }
+    if (digits.length > 13) {
+      digits = digits.substring(0, 13);
+    }
+    return digits;
   }
 
   Future<void> _loadCoupons() async {
@@ -90,8 +102,52 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final userJson = prefs.getString('user');
-      if (userJson != null && mounted) {
-        final userMap = jsonDecode(userJson) as Map<String, dynamic>;
+      Map<String, dynamic>? userMap;
+      if (userJson != null && userJson.trim().isNotEmpty) {
+        final decoded = jsonDecode(userJson);
+        if (decoded is Map<String, dynamic>) {
+          userMap = decoded;
+        }
+      }
+      if (!mounted) return;
+
+      final rawName =
+          (userMap?['name'] ?? userMap?['nama'] ?? prefs.getString('userName') ?? '')
+              .toString()
+              .trim();
+      final rawEmail =
+          (userMap?['email'] ?? prefs.getString('userEmail') ?? '')
+              .toString()
+              .trim();
+      final rawPhone = (userMap?['phone'] ??
+              userMap?['no_hp'] ??
+              userMap?['whatsapp'] ??
+              userMap?['phone_number'] ??
+              prefs.getString('userPhone') ??
+              '')
+          .toString()
+          .trim();
+
+      if (_nameController.text.trim().isEmpty &&
+          rawName.isNotEmpty &&
+          rawName.toLowerCase() != 'null') {
+        _nameController.text = rawName;
+      }
+      if (_emailController.text.trim().isEmpty &&
+          rawEmail.isNotEmpty &&
+          rawEmail.toLowerCase() != 'null') {
+        _emailController.text = rawEmail;
+      }
+      if (_phoneController.text.trim().isEmpty &&
+          rawPhone.isNotEmpty &&
+          rawPhone.toLowerCase() != 'null') {
+        final normalizedPhone = _normalizePhone(rawPhone);
+        if (normalizedPhone.isNotEmpty) {
+          _phoneController.text = normalizedPhone;
+        }
+      }
+
+      if (userMap != null) {
         final isVerified = userMap['is_verified'] == 1 ||
             userMap['is_verified'] == true ||
             userMap['is_verified'] == '1';
@@ -801,9 +857,21 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
             icon: Icons.phone_android_rounded,
             hint: 'Contoh: 081234567890',
             keyboardType: TextInputType.phone,
-            validator: (v) => v == null || v.trim().length < 8
-                ? 'Nomor HP tidak valid'
-                : null,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(13),
+            ],
+            validator: (v) {
+              final trimmed = v?.trim() ?? '';
+              if (trimmed.isEmpty) {
+                return 'Nomor WhatsApp wajib diisi';
+              }
+              final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+              if (digits.length < 10 || digits.length > 13) {
+                return 'Nomor WhatsApp harus 10–13 digit';
+              }
+              return null;
+            },
           ),
         ],
       ),
@@ -1172,6 +1240,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
     required IconData icon,
     required String hint,
     TextInputType keyboardType = TextInputType.text,
+    List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -1188,7 +1257,9 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
         const SizedBox(height: 6),
         TextFormField(
           controller: controller,
+          enabled: true,
           keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
           validator: validator,
           style: GoogleFonts.plusJakartaSans(
             fontSize: 12,
@@ -1382,11 +1453,55 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
         onPressed: !canSubmit
             ? null
             : () async {
-                if (!(_formKey.currentState?.validate() ?? false)) return;
+                final isFormValid = _formKey.currentState?.validate() ?? false;
+                final phoneDigits =
+                    _phoneController.text.trim().replaceAll(RegExp(r'\D'), '');
+                if (!isFormValid ||
+                    phoneDigits.length < 10 ||
+                    phoneDigits.length > 13) {
+                  if (phoneDigits.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: const Color(0xFFDC2626),
+                        behavior: SnackBarBehavior.floating,
+                        content: Text(
+                          'Nomor WhatsApp wajib diisi (10–13 digit).',
+                          style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white, fontSize: 12),
+                        ),
+                      ),
+                    );
+                  } else if (phoneDigits.length < 10) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: const Color(0xFFDC2626),
+                        behavior: SnackBarBehavior.floating,
+                        content: Text(
+                          'Nomor WhatsApp minimal 10 digit.',
+                          style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white, fontSize: 12),
+                        ),
+                      ),
+                    );
+                  } else if (phoneDigits.length > 13) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: const Color(0xFFDC2626),
+                        behavior: SnackBarBehavior.floating,
+                        content: Text(
+                          'Nomor WhatsApp maksimal 13 digit.',
+                          style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white, fontSize: 12),
+                        ),
+                      ),
+                    );
+                  }
+                  return;
+                }
 
                 final buyerName = _nameController.text.trim();
                 final buyerEmail = _emailController.text.trim();
-                final buyerPhone = _phoneController.text.trim();
+                final buyerPhone = phoneDigits;
 
                 final ticketTypeName = _viewModel.isPresaleMode &&
                         _viewModel.selectedPresaleTier != null

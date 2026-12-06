@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
@@ -369,12 +370,19 @@ class _BookDetailViewState extends State<BookDetailView> {
                             hint: 'Contoh: 081234567890',
                             icon: Icons.phone_android_rounded,
                             keyboardType: TextInputType.phone,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(13),
+                            ],
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty) {
+                              final trimmed = val?.trim() ?? '';
+                              if (trimmed.isEmpty) {
                                 return 'Nomor WhatsApp/HP wajib diisi';
                               }
-                              if (val.trim().length < 8) {
-                                return 'Nomor HP tidak valid';
+                              final digits =
+                                  trimmed.replaceAll(RegExp(r'\D'), '');
+                              if (digits.length < 10 || digits.length > 13) {
+                                return 'Nomor HP harus 10–13 digit';
                               }
                               return null;
                             },
@@ -399,9 +407,22 @@ class _BookDetailViewState extends State<BookDetailView> {
                             label: 'Nomor Identitas (NIK / KTA / NIM) *',
                             hint: 'Contoh: 3271xxxxxxxxxxxx atau KTA-1029',
                             icon: Icons.badge_outlined,
-                            validator: (val) => (val == null || val.trim().isEmpty)
-                                ? 'Nomor identitas wajib diisi'
-                                : null,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'[a-zA-Z0-9\-]'),
+                              ),
+                              LengthLimitingTextInputFormatter(16),
+                            ],
+                            validator: (val) {
+                              final trimmed = val?.trim() ?? '';
+                              if (trimmed.isEmpty) {
+                                return 'Nomor identitas wajib diisi';
+                              }
+                              if (trimmed.length < 8 || trimmed.length > 16) {
+                                return 'Nomor identitas harus 8–16 karakter';
+                              }
+                              return null;
+                            },
                           ),
                           const SizedBox(height: 12),
 
@@ -791,6 +812,7 @@ class _BookDetailViewState extends State<BookDetailView> {
     required IconData icon,
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
+    List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -809,6 +831,7 @@ class _BookDetailViewState extends State<BookDetailView> {
           controller: controller,
           keyboardType: keyboardType,
           maxLines: maxLines,
+          inputFormatters: inputFormatters,
           style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkText),
           validator: validator,
           decoration: InputDecoration(

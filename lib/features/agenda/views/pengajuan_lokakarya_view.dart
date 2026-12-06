@@ -1,6 +1,14 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+// ignore: depend_on_referenced_packages
+import 'package:http_parser/http_parser.dart' show MediaType;
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile_app/core/config/api_config.dart';
+import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/features/agenda/viewmodels/agenda_viewmodel.dart';
@@ -32,6 +40,11 @@ class _PengajuanLokakaryaViewState extends State<PengajuanLokakaryaView> {
   String _selectedCategory = 'Lokakarya Seni';
   String _selectedLocation = 'Studio Kriya Lt. 1, Rumah Budaya Ratna';
   bool _isSubmitting = false;
+
+  final ImagePicker _imagePicker = ImagePicker();
+  Uint8List? _selectedImageBytes;
+  String? _selectedImageName;
+  String? _selectedImageMimeType;
 
   final List<String> _categoryOptions = [
     'Lokakarya Seni',
@@ -97,6 +110,116 @@ class _PengajuanLokakaryaViewState extends State<PengajuanLokakaryaView> {
     }
   }
 
+  Future<void> _pickPosterImage() async {
+    try {
+      final pickedFile = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (pickedFile == null) return;
+
+      final bytes = await pickedFile.readAsBytes();
+      if (bytes.length > 5 * 1024 * 1024) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              'Ukuran gambar maksimal 5 MB.',
+              style: GoogleFonts.plusJakartaSans(
+                  color: Colors.white, fontSize: 12),
+            ),
+          ),
+        );
+        return;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _selectedImageBytes = bytes;
+        _selectedImageName = pickedFile.name;
+        _selectedImageMimeType = pickedFile.mimeType;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Gagal memilih gambar: $e',
+            style:
+                GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 12),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<String?> _uploadPosterImage() async {
+    final bytes = _selectedImageBytes;
+    if (bytes == null) return null;
+
+    final rawName = (_selectedImageName ?? '').trim();
+    final lowerName = rawName.toLowerCase();
+    final lowerMime = (_selectedImageMimeType ?? '').toLowerCase();
+
+    final String subtype;
+    final String fallbackExt;
+    if (lowerName.endsWith('.png') || lowerMime == 'image/png') {
+      subtype = 'png';
+      fallbackExt = 'png';
+    } else if (lowerName.endsWith('.webp') || lowerMime == 'image/webp') {
+      subtype = 'webp';
+      fallbackExt = 'webp';
+    } else {
+      subtype = 'jpeg';
+      fallbackExt = 'jpg';
+    }
+
+    final hasValidExt = lowerName.endsWith('.jpg') ||
+        lowerName.endsWith('.jpeg') ||
+        lowerName.endsWith('.png') ||
+        lowerName.endsWith('.webp');
+    final filename = hasValidExt ? rawName : 'poster_lokakarya.$fallbackExt';
+
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiConfig.baseUrl}/upload'),
+    );
+    final token = UserSession.instance.token;
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: filename,
+        contentType: MediaType('image', subtype),
+      ),
+    );
+
+    final streamedResponse =
+        await request.send().timeout(const Duration(seconds: 20));
+    final response = await http.Response.fromStream(streamedResponse);
+    final decoded = jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (decoded is Map<String, dynamic> && decoded['url'] != null) {
+        return decoded['url'].toString();
+      }
+      return null;
+    }
+
+    final msg = (decoded is Map<String, dynamic> && decoded['message'] != null)
+        ? decoded['message'].toString()
+        : 'Gagal mengunggah poster lokakarya';
+    throw Exception(msg);
+  }
+
   Future<void> _handleSubmit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -112,6 +235,11 @@ class _PengajuanLokakaryaViewState extends State<PengajuanLokakaryaView> {
     final rawQuota = int.tryParse(_quotaController.text.trim()) ?? 25;
 
     try {
+      String? uploadedImageUrl;
+      if (_selectedImageBytes != null) {
+        uploadedImageUrl = await _uploadPosterImage();
+      }
+
       final res = await _viewModel.submitWorkshopProposal(
         title: _titleController.text.trim(),
         organizerName: _organizerNameController.text.trim(),
@@ -124,6 +252,7 @@ class _PengajuanLokakaryaViewState extends State<PengajuanLokakaryaView> {
         price: rawPrice,
         quota: rawQuota,
         description: _descriptionController.text.trim(),
+        image: uploadedImageUrl,
       );
 
       setState(() {
@@ -462,6 +591,10 @@ class _PengajuanLokakaryaViewState extends State<PengajuanLokakaryaView> {
                       hint: 'Jelaskan materi yang akan dipelajari dan target peserta lokakarya...',
                       maxLines: 3,
                     ),
+                    const SizedBox(height: 12),
+
+                    // Upload Poster / Gambar Lokakarya
+                    _buildPosterUploadField(),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -485,9 +618,22 @@ class _PengajuanLokakaryaViewState extends State<PengajuanLokakaryaView> {
                       label: 'Nomor WhatsApp Aktif',
                       hint: 'Contoh: 081234567890',
                       keyboardType: TextInputType.phone,
-                      validator: (v) => v == null || v.trim().length < 8
-                          ? 'Nomor WhatsApp valid wajib diisi'
-                          : null,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(13),
+                      ],
+                      validator: (v) {
+                        final trimmed = v?.trim() ?? '';
+                        if (trimmed.isEmpty) {
+                          return 'Nomor WhatsApp aktif wajib diisi';
+                        }
+                        final digits =
+                            trimmed.replaceAll(RegExp(r'\D'), '');
+                        if (digits.length < 10 || digits.length > 13) {
+                          return 'Nomor WhatsApp harus 10–13 digit';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 12),
                     _buildTextField(
@@ -578,12 +724,209 @@ class _PengajuanLokakaryaViewState extends State<PengajuanLokakaryaView> {
     );
   }
 
+  Widget _buildPosterUploadField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Poster / Foto Lokakarya (Opsional)',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textMain,
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (_selectedImageBytes == null)
+          InkWell(
+            onTap: _pickPosterImage,
+            borderRadius: BorderRadius.circular(12),
+            child: CustomPaint(
+              painter: const _DashedRoundedBorderPainter(
+                color: Color(0xFFD8CFC2),
+                radius: 12,
+              ),
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFAF5ED),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFDF9),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFD8CFC2)),
+                      ),
+                      child: const Icon(
+                        Icons.add_photo_alternate_outlined,
+                        color: Color(0xFF5C1624),
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Unggah Poster / Foto Lokakarya (JPG/PNG)',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMain,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Ketuk untuk memilih gambar • Maksimal 5 MB',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFDF9),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFD8CFC2)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.memory(
+                    _selectedImageBytes!,
+                    height: 170,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.image_outlined,
+                      size: 16,
+                      color: Color(0xFF5C1624),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _selectedImageName ?? 'poster_lokakarya.jpg',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textMain,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: _pickPosterImage,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFAF5ED),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFD8CFC2)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.swap_horiz_rounded,
+                              size: 14,
+                              color: Color(0xFF5C1624),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Ganti',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF5C1624),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _selectedImageBytes = null;
+                          _selectedImageName = null;
+                          _selectedImageMimeType = null;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color:
+                                const Color(0xFFDC2626).withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 14,
+                              color: Color(0xFFDC2626),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Hapus',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFFDC2626),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _buildTextField({
     required TextEditingController controller,
     required String label,
     required String hint,
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
+    List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -602,6 +945,7 @@ class _PengajuanLokakaryaViewState extends State<PengajuanLokakaryaView> {
           controller: controller,
           keyboardType: keyboardType,
           maxLines: maxLines,
+          inputFormatters: inputFormatters,
           validator: validator,
           style: GoogleFonts.plusJakartaSans(
             fontSize: 12,
@@ -683,5 +1027,47 @@ class _PengajuanLokakaryaViewState extends State<PengajuanLokakaryaView> {
         ),
       ],
     );
+  }
+}
+
+class _DashedRoundedBorderPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+
+  const _DashedRoundedBorderPainter({
+    required this.color,
+    this.radius = 12,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          Radius.circular(radius),
+        ),
+      );
+
+    const dashWidth = 6.0;
+    const dashSpace = 4.0;
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final next = (distance + dashWidth).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashWidth + dashSpace;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedBorderPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.radius != radius;
   }
 }
