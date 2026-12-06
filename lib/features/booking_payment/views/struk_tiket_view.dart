@@ -1,11 +1,17 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:mobile_app/core/config/api_config.dart';
+import 'package:mobile_app/core/services/payment_service.dart';
+import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/widgets/mobile_frame.dart';
 import 'package:mobile_app/features/home/views/main_screen.dart';
 
-class StrukTiketView extends StatelessWidget {
+class StrukTiketView extends StatefulWidget {
   final String bookingId;
+  final String? orderId;
   final String eventTitle;
   final String category;
   final String eventTime;
@@ -24,23 +30,357 @@ class StrukTiketView extends StatelessWidget {
 
   const StrukTiketView({
     super.key,
-    this.bookingId = '#TKT-9042',
-    this.eventTitle = 'Napak Tanah Jilid II Book Club & Pot Luck',
-    this.category = 'Lokakarya Seni',
-    this.eventTime = 'Rabu, 10 Sep 2026 • 15:30 WIB',
-    this.eventLocation = 'Ruang Komunal Lt. 2, Rumah Budaya Ratna',
-    this.buyerName = 'Budi Santoso',
-    this.buyerEmail = 'budi.santoso@gmail.com',
-    this.buyerPhone = '0812-3456-7890',
-    this.ticketType = 'Presale',
-    this.ticketCount = 2,
-    this.totalPrice = 'Rp 50.000',
-    this.paymentMethod = 'QRIS Nasional',
+    this.bookingId = '',
+    this.orderId,
+    this.eventTitle = '',
+    this.category = '',
+    this.eventTime = '',
+    this.eventLocation = '',
+    this.buyerName = '',
+    this.buyerEmail = '',
+    this.buyerPhone = '',
+    this.ticketType = '',
+    this.ticketCount = 1,
+    this.totalPrice = '',
+    this.paymentMethod = '',
     this.vaNumber,
     this.billerCode,
     this.billKey,
     this.transactionStatus,
   });
+
+  @override
+  State<StrukTiketView> createState() => _StrukTiketViewState();
+}
+
+class _StrukTiketViewState extends State<StrukTiketView> {
+  String? _transactionStatus;
+  late String _paymentMethod;
+  late String _buyerName;
+  late String _buyerEmail;
+  late String _buyerPhone;
+  late String _ticketType;
+  late int _ticketCount;
+  late String _bookingId;
+  late String _eventTitle;
+  late String _category;
+  late String _eventTime;
+  late String _eventLocation;
+  late String _totalPrice;
+
+  @override
+  void initState() {
+    super.initState();
+    _transactionStatus = widget.transactionStatus;
+    _paymentMethod = widget.paymentMethod;
+    _buyerName = widget.buyerName.trim();
+    _buyerEmail = widget.buyerEmail.trim();
+    _buyerPhone = widget.buyerPhone.trim();
+    _ticketType = widget.ticketType.trim();
+    _ticketCount = widget.ticketCount > 0 ? widget.ticketCount : 1;
+    _bookingId = widget.bookingId.trim();
+    _eventTitle = widget.eventTitle.trim();
+    _category = widget.category.trim();
+    _eventTime = widget.eventTime.trim();
+    _eventLocation = widget.eventLocation.trim();
+    _totalPrice = _formatRupiahDisplay(widget.totalPrice);
+    _fetchTicketStatusWithRetry();
+  }
+
+  String _formatRupiahDisplay(dynamic raw) {
+    final text = (raw ?? '').toString().trim();
+    if (text.isEmpty) return 'Rp 0';
+    // Ambil nilai numerik bila string berupa angka mentah atau format Rp tanpa titik
+    final numericParsed = num.tryParse(text);
+    if (numericParsed != null) {
+      final intVal = numericParsed.round();
+      final formatted = intVal.toString().replaceAllMapped(
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.');
+      return 'Rp $formatted';
+    }
+    final digitsOnly = text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digitsOnly.isNotEmpty) {
+      final intVal = int.tryParse(digitsOnly) ?? 0;
+      final formatted = intVal.toString().replaceAllMapped(
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.');
+      return 'Rp $formatted';
+    }
+    return text;
+  }
+
+  String _formatPaymentMethod(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return '-';
+    final normalized = trimmed.toLowerCase();
+
+    if (normalized == 'snap') {
+      return 'Virtual Account / Midtrans';
+    }
+    if (normalized == 'bank_transfer') {
+      return 'Virtual Account';
+    }
+    if (normalized == 'bca_va' ||
+        normalized == 'va_bca' ||
+        normalized == 'va bca') {
+      return 'VA BCA';
+    }
+    if (normalized == 'bri_va' ||
+        normalized == 'va_bri' ||
+        normalized == 'va bri') {
+      return 'VA BRI';
+    }
+    if (normalized == 'bni_va' ||
+        normalized == 'va_bni' ||
+        normalized == 'va bni') {
+      return 'VA BNI';
+    }
+    if (normalized == 'mandiri_va' ||
+        normalized == 'va_mandiri' ||
+        normalized == 'va mandiri' ||
+        normalized == 'echannel') {
+      return 'VA Mandiri';
+    }
+    if (normalized == 'permata_va' ||
+        normalized == 'va_permata' ||
+        normalized == 'va permata') {
+      return 'VA Permata';
+    }
+    if (normalized == 'qris') {
+      return 'QRIS';
+    }
+    if (normalized == 'gopay') {
+      return 'GoPay';
+    }
+    if (normalized == 'shopeepay') {
+      return 'ShopeePay';
+    }
+    return trimmed;
+  }
+
+  bool _isPendingStatus(String? status) {
+    final normalized = (status ?? '').trim().toLowerCase();
+    return normalized == 'pending' ||
+        normalized == 'unpaid' ||
+        normalized == 'menunggu' ||
+        normalized == 'menunggu pembayaran';
+  }
+
+  String get _cleanOrderCode {
+    final explicit = (widget.orderId ?? '').trim();
+    if (explicit.isNotEmpty) {
+      return explicit.startsWith('#') ? explicit.substring(1).trim() : explicit;
+    }
+    final raw = widget.bookingId.trim();
+    return raw.startsWith('#') ? raw.substring(1).trim() : raw;
+  }
+
+  Future<void> _fetchTicketStatusWithRetry() async {
+    final code = _cleanOrderCode;
+    if (code.isEmpty) return;
+
+    await _fetchTicketStatus(code);
+
+    for (int attempt = 0; attempt < 2; attempt++) {
+      if (!mounted || !_isPendingStatus(_transactionStatus)) return;
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (!mounted) return;
+      await _fetchTicketStatus(code);
+    }
+  }
+
+  Future<void> _fetchTicketStatus(String code) async {
+    try {
+      // 0. Ambil detail tiket aktual (pemesan, tier, quantity, status) dari GET /api/events/tickets/:orderId
+      try {
+        final detailUri = Uri.parse(
+          '${ApiConfig.eventsUrl}/tickets/${Uri.encodeComponent(code)}',
+        ).replace(queryParameters: {
+          '_ts': DateTime.now().millisecondsSinceEpoch.toString(),
+        });
+        final detailRes =
+            await http.get(detailUri).timeout(const Duration(seconds: 8));
+        if (detailRes.statusCode == 200 && mounted) {
+          final decoded = jsonDecode(detailRes.body);
+          if (decoded is Map<String, dynamic> && decoded['data'] is Map) {
+            final d = Map<String, dynamic>.from(decoded['data'] as Map);
+            final rawSt = (d['status'] ?? '').toString().trim().toLowerCase();
+            final pm = (d['payment_method'] ?? '').toString().trim();
+            final bName = (d['nama_pemesan'] ?? d['customer_name'] ?? '')
+                .toString()
+                .trim();
+            final bEmail = (d['email_pemesan'] ?? d['customer_email'] ?? '')
+                .toString()
+                .trim();
+            final bPhone = (d['no_whatsapp'] ?? d['customer_phone'] ?? '')
+                .toString()
+                .trim();
+            final tType = (d['jenis_tiket'] ?? d['tier_name'] ?? '')
+                .toString()
+                .trim();
+            final tQty = int.tryParse((d['quantity'] ?? '').toString());
+            final rawAmount = d['amount'] ?? d['total'] ?? d['gross_amount'];
+            final evTitle = (d['event_title'] ?? '').toString().trim();
+            final evCat = (d['event_category'] ?? '').toString().trim();
+            final evTime = (d['schedule'] ?? d['event_time'] ?? '').toString().trim();
+            final evLoc = (d['event_location'] ?? '').toString().trim();
+            final srvCode = (d['order_id'] ?? d['ticket_code'] ?? '').toString().trim();
+
+            setState(() {
+              if (rawSt == 'lunas' ||
+                  rawSt == 'paid' ||
+                  rawSt == 'settlement' ||
+                  rawSt == 'capture') {
+                _transactionStatus = 'settlement';
+              } else if (rawSt.isNotEmpty) {
+                _transactionStatus = rawSt;
+              }
+              if (pm.isNotEmpty &&
+                  pm.toLowerCase() != 'midtrans' &&
+                  pm.toLowerCase() != 'snap') {
+                _paymentMethod = pm;
+              }
+              if (bName.isNotEmpty) _buyerName = bName;
+              if (bEmail.isNotEmpty) _buyerEmail = bEmail;
+              if (bPhone.isNotEmpty) _buyerPhone = bPhone;
+              if (tType.isNotEmpty) _ticketType = tType;
+              if (tQty != null && tQty > 0) _ticketCount = tQty;
+              if (rawAmount != null && rawAmount.toString().trim().isNotEmpty) {
+                _totalPrice = _formatRupiahDisplay(rawAmount);
+              }
+              if (_eventTitle.isEmpty && evTitle.isNotEmpty) _eventTitle = evTitle;
+              if (_category.isEmpty && evCat.isNotEmpty) _category = evCat;
+              if (_eventTime.isEmpty && evTime.isNotEmpty) _eventTime = evTime;
+              if (_eventLocation.isEmpty && evLoc.isNotEmpty) _eventLocation = evLoc;
+              if (_bookingId.isEmpty && srvCode.isNotEmpty) _bookingId = srvCode;
+            });
+          }
+        }
+      } catch (_) {}
+
+      // 1. Jika kode terlihat seperti order_id Midtrans (atau bukan TKT-XXXX display code), cek /api/payment/status/:orderId
+      final isDisplayTicketCode = RegExp(r'^TKT-\d+$', caseSensitive: false).hasMatch(code);
+      if (!isDisplayTicketCode) {
+        final statusData = await PaymentService.checkPaymentStatus(code);
+        if (statusData != null && mounted) {
+          final txStatus = (statusData['transaction_status'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+          final isPaid = statusData['is_paid'] == true;
+          final pm = (statusData['payment_method'] ?? '').toString().trim();
+          final bName = (statusData['nama_pemesan'] ?? statusData['customer_name'] ?? '')
+              .toString()
+              .trim();
+          final bEmail = (statusData['email_pemesan'] ?? statusData['customer_email'] ?? '')
+              .toString()
+              .trim();
+          final bPhone = (statusData['no_whatsapp'] ?? statusData['customer_phone'] ?? '')
+              .toString()
+              .trim();
+          final tType = (statusData['jenis_tiket'] ?? statusData['tier_name'] ?? '')
+              .toString()
+              .trim();
+          final tQty = int.tryParse((statusData['quantity'] ?? '').toString());
+
+          setState(() {
+            if (isPaid) {
+              _transactionStatus = 'settlement';
+            } else if (txStatus.isNotEmpty) {
+              _transactionStatus = txStatus;
+            }
+            if (pm.isNotEmpty &&
+                pm.toLowerCase() != 'midtrans' &&
+                pm.toLowerCase() != 'snap') {
+              _paymentMethod = pm;
+            }
+            if (bName.isNotEmpty) _buyerName = bName;
+            if (bEmail.isNotEmpty) _buyerEmail = bEmail;
+            if (bPhone.isNotEmpty) _buyerPhone = bPhone;
+            if (tType.isNotEmpty) _ticketType = tType;
+            if (tQty != null && tQty > 0) _ticketCount = tQty;
+          });
+          if (isPaid) return;
+        }
+      }
+
+      // 2. Fallback sinkronisasi via /api/users/realtime-profile (jika dibuka dari riwayat dengan #TKT-...)
+      final session = UserSession.instance;
+      if (!session.isInitialized) {
+        await session.init();
+      }
+      final email = session.email.trim().isNotEmpty
+          ? session.email.trim()
+          : _buyerEmail.trim();
+      final userId = session.userId?.toString().trim() ?? '';
+
+      final queryParams = <String, String>{};
+      if (email.isNotEmpty) {
+        queryParams['email'] = email;
+      } else if (userId.isNotEmpty) {
+        queryParams['userId'] = userId;
+      }
+      if (queryParams.isEmpty) return;
+
+      final uri = Uri.parse('${ApiConfig.baseUrl}/users/realtime-profile')
+          .replace(queryParameters: queryParams);
+      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200 || !mounted) return;
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return;
+      final tickets = decoded['tickets'];
+      if (tickets is! List) return;
+
+      final targetBooking = widget.bookingId.trim().toLowerCase();
+      for (final raw in tickets) {
+        if (raw is! Map) continue;
+        final t = Map<String, dynamic>.from(raw);
+        final tOrderId = (t['order_id'] ?? '').toString().trim();
+        final tCode = (t['ticket_code'] ?? '').toString().trim().toLowerCase();
+        if (tOrderId == code || (tCode.isNotEmpty && tCode == targetBooking)) {
+          final rawStatus = (t['status'] ?? '').toString().trim().toLowerCase();
+          final pm = (t['payment_method'] ?? '').toString().trim();
+          final bName = (t['nama_pemesan'] ?? t['customer_name'] ?? '')
+              .toString()
+              .trim();
+          final bEmail = (t['email_pemesan'] ?? t['customer_email'] ?? '')
+              .toString()
+              .trim();
+          final bPhone = (t['no_whatsapp'] ?? t['customer_phone'] ?? '')
+              .toString()
+              .trim();
+          final tType = (t['jenis_tiket'] ?? t['tier_name'] ?? '')
+              .toString()
+              .trim();
+          final tQty = int.tryParse((t['quantity'] ?? '').toString());
+          if (!mounted) return;
+          setState(() {
+            if (rawStatus == 'lunas' ||
+                rawStatus == 'paid' ||
+                rawStatus == 'settlement' ||
+                rawStatus == 'capture') {
+              _transactionStatus = 'settlement';
+            } else if (rawStatus.isNotEmpty) {
+              _transactionStatus = rawStatus;
+            }
+            if (pm.isNotEmpty &&
+                pm.toLowerCase() != 'midtrans' &&
+                pm.toLowerCase() != 'snap') {
+              _paymentMethod = pm;
+            }
+            if (bName.isNotEmpty) _buyerName = bName;
+            if (bEmail.isNotEmpty) _buyerEmail = bEmail;
+            if (bPhone.isNotEmpty) _buyerPhone = bPhone;
+            if (tType.isNotEmpty) _ticketType = tType;
+            if (tQty != null && tQty > 0) _ticketCount = tQty;
+          });
+          break;
+        }
+      }
+    } catch (_) {
+      // Pertahankan state lokal jika gagal
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -123,18 +463,18 @@ class StrukTiketView extends StatelessWidget {
   }
 
   bool get _isCash =>
-      paymentMethod.toLowerCase().contains('kasir') ||
-      paymentMethod.toLowerCase().contains('tunai') ||
-      paymentMethod.toLowerCase().contains('loket');
+      _paymentMethod.toLowerCase().contains('kasir') ||
+      _paymentMethod.toLowerCase().contains('tunai') ||
+      _paymentMethod.toLowerCase().contains('loket');
 
   bool get _isExpired {
-    final status = (transactionStatus ?? '').toLowerCase().trim();
+    final status = (_transactionStatus ?? '').toLowerCase().trim();
     return status == 'expire' || status == 'expired';
   }
 
   bool get _isPending {
-    final status = (transactionStatus ?? '').toLowerCase().trim();
-    return status == 'pending' || _isCash;
+    final status = (_transactionStatus ?? '').toLowerCase().trim();
+    return _isPendingStatus(status) || _isCash;
   }
 
   // --- Widget: Success Header Badge ---
@@ -290,7 +630,7 @@ class StrukTiketView extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    bookingId,
+                    _bookingId.isNotEmpty ? _bookingId : '-',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -316,7 +656,7 @@ class StrukTiketView extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    category,
+                    _category.isNotEmpty ? _category : 'Agenda Budaya',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
@@ -326,7 +666,7 @@ class StrukTiketView extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  eventTitle,
+                  _eventTitle.isNotEmpty ? _eventTitle : '-',
                   style: GoogleFonts.lora(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -343,7 +683,7 @@ class StrukTiketView extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        eventTime,
+                        _eventTime.isNotEmpty ? _eventTime : '-',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -361,7 +701,7 @@ class StrukTiketView extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        eventLocation,
+                        _eventLocation.isNotEmpty ? _eventLocation : '-',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           color: AppColors.textMuted,
@@ -432,20 +772,25 @@ class StrukTiketView extends StatelessWidget {
             padding: const EdgeInsets.all(16.0),
             child: Column(
               children: [
-                _buildInfoRow('Nama Pemesan', buyerName),
-                _buildInfoRow('Email Aktif', buyerEmail),
-                _buildInfoRow('No. WhatsApp', buyerPhone),
                 _buildInfoRow(
-                    'Jenis Tiket', '$ticketType ($ticketCount Tiket)'),
-                _buildInfoRow('Metode Pembayaran', paymentMethod),
-                if (vaNumber != null && vaNumber!.isNotEmpty)
-                  _buildInfoRow('Nomor Virtual Account', vaNumber!),
-                if (billerCode != null &&
-                    billerCode!.isNotEmpty &&
-                    billKey != null &&
-                    billKey!.isNotEmpty) ...[
-                  _buildInfoRow('Kode Biller (Mandiri)', billerCode!),
-                  _buildInfoRow('Kode Tagihan', billKey!),
+                    'Nama Pemesan', _buyerName.isNotEmpty ? _buyerName : '-'),
+                _buildInfoRow(
+                    'Email Aktif', _buyerEmail.isNotEmpty ? _buyerEmail : '-'),
+                _buildInfoRow(
+                    'No. WhatsApp', _buyerPhone.isNotEmpty ? _buyerPhone : '-'),
+                _buildInfoRow(
+                    'Jenis Tiket',
+                    '${_ticketType.isNotEmpty ? _ticketType : '-'} ($_ticketCount Tiket)'),
+                _buildInfoRow(
+                    'Metode Pembayaran', _formatPaymentMethod(_paymentMethod)),
+                if (widget.vaNumber != null && widget.vaNumber!.isNotEmpty)
+                  _buildInfoRow('Nomor Virtual Account', widget.vaNumber!),
+                if (widget.billerCode != null &&
+                    widget.billerCode!.isNotEmpty &&
+                    widget.billKey != null &&
+                    widget.billKey!.isNotEmpty) ...[
+                  _buildInfoRow('Kode Biller (Mandiri)', widget.billerCode!),
+                  _buildInfoRow('Kode Tagihan', widget.billKey!),
                 ],
                 const Divider(color: AppColors.border, height: 20),
                 Row(
@@ -462,7 +807,7 @@ class StrukTiketView extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          totalPrice,
+                          _totalPrice,
                           style: GoogleFonts.lora(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -503,7 +848,7 @@ class StrukTiketView extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'KODE CHECK-IN: RBR-EVT-9042',
+                        'KODE CHECK-IN: ${_cleanOrderCode.isNotEmpty ? _cleanOrderCode : (_bookingId.isNotEmpty ? _bookingId : '-')}',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -532,9 +877,9 @@ class StrukTiketView extends StatelessWidget {
   }
 
   Widget _buildPaymentStatusBadge() {
-    final status = (transactionStatus ?? '').toLowerCase().trim();
+    final status = (_transactionStatus ?? '').toLowerCase().trim();
     final bool isExpired = status == 'expire' || status == 'expired';
-    final bool isPending = status == 'pending' || _isCash;
+    final bool isPending = _isPendingStatus(status) || _isCash;
 
     final Color bgColor = isExpired
         ? const Color(0xFFFEE2E2)

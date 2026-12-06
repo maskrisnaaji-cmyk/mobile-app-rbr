@@ -147,7 +147,13 @@ class _QrisPaymentViewState extends State<QrisPaymentView> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => widget.nextScreen ?? const StrukPembayaranView(),
+            builder: (_) =>
+                widget.nextScreen ??
+                StrukPembayaranView(
+                  orderNumber: widget.kedaiOrderCode ?? widget.orderNumber,
+                  orderCode: widget.kedaiOrderCode,
+                  transactionStatus: 'settlement',
+                ),
           ),
         );
       });
@@ -199,7 +205,13 @@ class _QrisPaymentViewState extends State<QrisPaymentView> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => widget.nextScreen ?? const StrukPembayaranView(),
+            builder: (_) =>
+                widget.nextScreen ??
+                StrukPembayaranView(
+                  orderNumber: widget.kedaiOrderCode ?? widget.orderNumber,
+                  orderCode: widget.kedaiOrderCode,
+                  transactionStatus: 'settlement',
+                ),
           ),
         );
       });

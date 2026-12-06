@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/features/profil/views/profil_view.dart';
@@ -42,10 +44,14 @@ class UserAvatarWidget extends StatelessWidget {
 
         ImageProvider<Object>? photoImage;
         if (photoUrl != null && photoUrl.trim().isNotEmpty) {
-          final photo = photoUrl.trim();
-          if (photo.startsWith('http://') || photo.startsWith('https://')) {
-            photoImage = NetworkImage(photo) as ImageProvider<Object>;
-          } else {
+          final photo = photoUrl.trim().replaceAll('\\', '/');
+          if (photo.startsWith('http://') ||
+              photo.startsWith('https://') ||
+              photo.startsWith('/uploads/') ||
+              photo.startsWith('uploads/')) {
+            photoImage =
+                NetworkImage(ApiConfig.resolveUrl(photo)) as ImageProvider<Object>;
+          } else if (!kIsWeb) {
             photoImage = FileImage(File(photo)) as ImageProvider<Object>;
           }
         }

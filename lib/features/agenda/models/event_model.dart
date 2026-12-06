@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/features/agenda/models/presale_tier_model.dart';
 
 class EventModel {
@@ -189,9 +190,13 @@ class EventModel {
       img = rawImage.toString().trim();
     }
 
-    // Jika berupa Cloud URL langsung (Vercel Blob / HTTPS)
-    if (img.startsWith('http://') || img.startsWith('https://')) {
-      return img;
+    // Jika berupa Cloud URL langsung (Vercel Blob / HTTPS / backend uploads)
+    final normalizedImg = img.replaceAll('\\', '/');
+    if (normalizedImg.startsWith('http://') ||
+        normalizedImg.startsWith('https://') ||
+        normalizedImg.startsWith('/uploads/') ||
+        normalizedImg.startsWith('uploads/')) {
+      return ApiConfig.resolveUrl(normalizedImg);
     }
 
     // Cek judul acara untuk aset lokal yang tersedia di assets/images/

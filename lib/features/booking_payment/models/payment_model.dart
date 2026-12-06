@@ -5,6 +5,8 @@ class PesananKedaiModel {
   final List<String> items;
   final int total;
   final String status;
+  final String? paymentStatus;
+  final String? midtransStatus;
   final String meja;
   final String payment;
   final String? vaNumber;
@@ -17,6 +19,8 @@ class PesananKedaiModel {
     required this.items,
     required this.total,
     required this.status,
+    this.paymentStatus,
+    this.midtransStatus,
     required this.meja,
     required this.payment,
     this.vaNumber,
@@ -46,6 +50,9 @@ class PesananKedaiModel {
       items: parsedItems,
       total: int.tryParse((json['total_price'] ?? json['total'] ?? json['amount'] ?? 0).toString()) ?? 0,
       status: (json['status'] ?? 'Menunggu').toString(),
+      paymentStatus: json['payment_status']?.toString(),
+      midtransStatus:
+          (json['midtrans_status'] ?? json['transaction_status'])?.toString(),
       meja: (json['table_number'] ?? json['meja'] ?? '-').toString(),
       payment: (json['payment_method'] ?? json['payment'] ?? 'QRIS').toString(),
       vaNumber: json['va_number']?.toString() ?? json['vaNumber']?.toString(),
@@ -58,6 +65,7 @@ class PesananKedaiModel {
 /// Model data untuk item dalam riwayat tiket agenda.
 class TiketAgendaModel {
   final String bookingId;
+  final String? orderId;
   final String eventTitle;
   final String category;
   final String eventTime;
@@ -67,12 +75,16 @@ class TiketAgendaModel {
   final String totalPrice;
   final String payment;
   final String status;
+  final String? buyerName;
+  final String? buyerEmail;
+  final String? buyerPhone;
   final String? vaNumber;
   final String? billerCode;
   final String? billKey;
 
   const TiketAgendaModel({
     required this.bookingId,
+    this.orderId,
     required this.eventTitle,
     required this.category,
     required this.eventTime,
@@ -82,6 +94,9 @@ class TiketAgendaModel {
     required this.totalPrice,
     required this.payment,
     required this.status,
+    this.buyerName,
+    this.buyerEmail,
+    this.buyerPhone,
     this.vaNumber,
     this.billerCode,
     this.billKey,
@@ -90,15 +105,19 @@ class TiketAgendaModel {
   factory TiketAgendaModel.fromJson(Map<String, dynamic> json) {
     return TiketAgendaModel(
       bookingId: (json['ticket_code'] ?? json['bookingId'] ?? json['id'] ?? '').toString(),
+      orderId: json['order_id']?.toString() ?? json['orderId']?.toString(),
       eventTitle: (json['event_title'] ?? json['eventTitle'] ?? json['title'] ?? '').toString(),
       category: (json['event_category'] ?? json['category'] ?? 'Agenda Budaya').toString(),
       eventTime: (json['schedule'] ?? json['event_time'] ?? json['eventTime'] ?? '').toString(),
       location: (json['event_location'] ?? json['location'] ?? 'Rumah Budaya Ratna').toString(),
-      ticketType: (json['ticket_type'] ?? json['ticketType'] ?? 'Reguler').toString(),
+      ticketType: (json['jenis_tiket'] ?? json['tier_name'] ?? json['ticket_type'] ?? json['ticketType'] ?? 'Reguler').toString(),
       ticketCount: int.tryParse((json['quantity'] ?? json['ticket_count'] ?? json['ticketCount'] ?? 1).toString()) ?? 1,
       totalPrice: (json['total'] ?? json['amount'] ?? json['totalPrice'] ?? '0').toString(),
       payment: (json['payment_method'] ?? json['payment'] ?? 'QRIS').toString(),
       status: (json['status'] ?? 'Menunggu').toString(),
+      buyerName: (json['nama_pemesan'] ?? json['customer_name'] ?? json['buyerName'])?.toString(),
+      buyerEmail: (json['email_pemesan'] ?? json['customer_email'] ?? json['buyerEmail'])?.toString(),
+      buyerPhone: (json['no_whatsapp'] ?? json['customer_phone'] ?? json['buyerPhone'])?.toString(),
       vaNumber: json['va_number']?.toString() ?? json['vaNumber']?.toString(),
       billerCode: json['biller_code']?.toString() ?? json['billerCode']?.toString(),
       billKey: json['bill_key']?.toString() ?? json['billKey']?.toString(),

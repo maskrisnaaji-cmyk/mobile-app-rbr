@@ -27,19 +27,31 @@ class PaymentService {
     List<Map<String, dynamic>>? items,
     String? couponCode,
     dynamic userId,
+    String? ticketType,
+    int? quantity,
   }) async {
     try {
       final url = Uri.parse(ApiConfig.paymentChargeUrl);
+      final cleanName = customerName.trim();
+      final cleanEmail = (customerEmail ?? '').trim();
+      final cleanPhone = (customerPhone ?? '').trim();
+      final cleanTicketType = (ticketType ?? '').trim();
       final payload = {
         'order_id': orderId,
         'gross_amount': grossAmount,
-        'customer_name': customerName,
-        'customer_email': customerEmail ?? 'customer@rumahbudayaratna.id',
-        'customer_phone': customerPhone ?? '081234567890',
+        'customer_name': cleanName,
+        'nama_pemesan': cleanName,
+        'customer_email': cleanEmail,
+        'email_pemesan': cleanEmail,
+        'customer_phone': cleanPhone,
+        'no_whatsapp': cleanPhone,
         'payment_type': paymentType,
         'bank': bank,
         'order_type': orderType,
         if (eventId != null) 'event_id': eventId,
+        if (cleanTicketType.isNotEmpty) 'jenis_tiket': cleanTicketType,
+        if (cleanTicketType.isNotEmpty) 'tier_name': cleanTicketType,
+        if (quantity != null) 'quantity': quantity,
         if (items != null) 'items': items,
         if (couponCode != null && couponCode.isNotEmpty)
           'coupon_code': couponCode,
@@ -90,9 +102,15 @@ class PaymentService {
     List<Map<String, dynamic>>? items,
     String? couponCode,
     dynamic userId,
+    String? ticketType,
+    int? quantity,
   }) async {
     lastErrorMessage = null;
     try {
+      final cleanName = customerName.trim();
+      final cleanEmail = (customerEmail ?? '').trim();
+      final cleanPhone = (customerPhone ?? '').trim();
+      final cleanTicketType = (ticketType ?? '').trim();
       final response = await http
           .post(
             Uri.parse(ApiConfig.paymentSnapUrl),
@@ -100,11 +118,17 @@ class PaymentService {
             body: jsonEncode({
               'order_id': orderId,
               'gross_amount': grossAmount,
-              'customer_name': customerName,
-              'customer_email': customerEmail ?? 'customer@rumahbudayaratna.id',
-              'customer_phone': customerPhone ?? '081234567890',
+              'customer_name': cleanName,
+              'nama_pemesan': cleanName,
+              'customer_email': cleanEmail,
+              'email_pemesan': cleanEmail,
+              'customer_phone': cleanPhone,
+              'no_whatsapp': cleanPhone,
               'order_type': orderType,
               if (eventId != null) 'event_id': eventId,
+              if (cleanTicketType.isNotEmpty) 'jenis_tiket': cleanTicketType,
+              if (cleanTicketType.isNotEmpty) 'tier_name': cleanTicketType,
+              if (quantity != null) 'quantity': quantity,
               if (items != null) 'items': items,
               if (couponCode != null && couponCode.isNotEmpty)
                 'coupon_code': couponCode,
@@ -136,7 +160,13 @@ class PaymentService {
   static Future<Map<String, dynamic>?> checkPaymentStatus(
       String orderId) async {
     try {
-      final url = Uri.parse(ApiConfig.paymentStatusUrl(orderId));
+      final baseUri = Uri.parse(ApiConfig.paymentStatusUrl(orderId));
+      final url = baseUri.replace(
+        queryParameters: {
+          ...baseUri.queryParameters,
+          '_ts': DateTime.now().millisecondsSinceEpoch.toString(),
+        },
+      );
       final response = await http.get(url).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
@@ -156,9 +186,15 @@ class PaymentService {
   static Future<Map<String, dynamic>?> checkKedaiOrderStatus(
       String orderCode) async {
     try {
+      final baseUri = Uri.parse(ApiConfig.kedaiOrderCheckStatusUrl(orderCode));
+      final url = baseUri.replace(
+        queryParameters: {
+          ...baseUri.queryParameters,
+          '_ts': DateTime.now().millisecondsSinceEpoch.toString(),
+        },
+      );
       final response = await http
-          .get(Uri.parse(ApiConfig.kedaiOrderCheckStatusUrl(orderCode)),
-              headers: _jsonHeaders())
+          .get(url, headers: _jsonHeaders())
           .timeout(const Duration(seconds: 15));
       final decoded = jsonDecode(response.body);
       if (decoded is Map<String, dynamic> && response.statusCode == 200) {

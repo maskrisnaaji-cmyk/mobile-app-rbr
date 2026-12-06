@@ -1,3 +1,5 @@
+import 'package:mobile_app/core/config/api_config.dart';
+
 class MenuModel {
   final dynamic id;
   final String name;
@@ -68,9 +70,13 @@ class MenuModel {
   static String resolveImageUrl(dynamic rawImage, {String name = ''}) {
     String img = rawImage?.toString().trim() ?? '';
 
-    // URL Cloud (Vercel Blob / Full URL)
-    if (img.startsWith('http://') || img.startsWith('https://')) {
-      return img;
+    // URL Cloud (Vercel Blob / Full URL / backend uploads)
+    final normalizedImg = img.replaceAll('\\', '/');
+    if (normalizedImg.startsWith('http://') ||
+        normalizedImg.startsWith('https://') ||
+        normalizedImg.startsWith('/uploads/') ||
+        normalizedImg.startsWith('uploads/')) {
+      return ApiConfig.resolveUrl(normalizedImg);
     }
 
     // Fallback otomatis berdasarkan nama menu jika image kosong

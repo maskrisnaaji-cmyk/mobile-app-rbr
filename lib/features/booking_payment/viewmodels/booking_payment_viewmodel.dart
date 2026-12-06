@@ -226,6 +226,7 @@ class BookingCheckoutViewModel extends ChangeNotifier {
     int? eventId,
     String? couponCode,
     dynamic userId,
+    String? ticketType,
   }) async {
     if (_isSubmitting) return null;
     _isSubmitting = true;
@@ -261,9 +262,13 @@ class BookingCheckoutViewModel extends ChangeNotifier {
       }
     }
 
-    final ticketItemName = _isPresaleMode && _selectedPresaleTier != null
-        ? 'Tiket ${_selectedPresaleTier!.tierName}: $eventTitle'
-        : 'Tiket: $eventTitle';
+    final resolvedTicketType = (ticketType != null && ticketType.trim().isNotEmpty)
+        ? ticketType.trim()
+        : (_isPresaleMode && _selectedPresaleTier != null
+            ? _selectedPresaleTier!.tierName
+            : (_selectedTicketType == 0 ? 'Presale' : 'Reguler'));
+
+    final ticketItemName = 'Tiket $resolvedTicketType: $eventTitle';
 
     final unitPrice = _isPresaleMode && _selectedPresaleTier != null
         ? _selectedPresaleTier!.price
@@ -275,13 +280,15 @@ class BookingCheckoutViewModel extends ChangeNotifier {
       result = await repository.createCharge(
         orderId: orderId,
         grossAmount: calculatedGrossAmount,
-        customerName: customerName,
-        customerEmail: customerEmail,
-        customerPhone: customerPhone,
+        customerName: customerName.trim(),
+        customerEmail: customerEmail.trim(),
+        customerPhone: customerPhone.trim(),
         paymentType: 'cash',
         bank: 'cash',
         orderType: 'ticket',
         eventId: eventId,
+        ticketType: resolvedTicketType,
+        quantity: _ticketQuantity,
         items: [
           {
             'id': eventId?.toString() ?? 'TKT',
@@ -297,11 +304,13 @@ class BookingCheckoutViewModel extends ChangeNotifier {
       result = await PaymentService.createSnapTransaction(
         orderId: orderId,
         grossAmount: calculatedGrossAmount,
-        customerName: customerName,
-        customerEmail: customerEmail,
-        customerPhone: customerPhone,
+        customerName: customerName.trim(),
+        customerEmail: customerEmail.trim(),
+        customerPhone: customerPhone.trim(),
         orderType: 'ticket',
         eventId: eventId,
+        ticketType: resolvedTicketType,
+        quantity: _ticketQuantity,
         items: [
           {
             'id': eventId?.toString() ?? 'TKT',

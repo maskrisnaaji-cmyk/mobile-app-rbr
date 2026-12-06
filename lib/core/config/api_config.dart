@@ -1,5 +1,5 @@
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiConfig {
@@ -9,22 +9,25 @@ class ApiConfig {
   static String get baseUrl {
     String resolved = 'http://localhost:5000/api';
     try {
-      final configured = dotenv.env['BACKEND_URL']?.trim();
-      if (configured != null && configured.isNotEmpty) {
-        resolved = configured.replaceFirst(RegExp(r'/$'), '');
+      if (dotenv.isInitialized) {
+        final configured = dotenv.env['BACKEND_URL']?.trim();
+        if (configured != null && configured.isNotEmpty) {
+          resolved = configured.replaceFirst(RegExp(r'/$'), '');
+        }
       }
     } catch (_) {}
 
-    if (!kIsWeb) {
-      try {
-        if (Platform.isAndroid) {
-          final uri = Uri.tryParse(resolved);
-          if (uri != null &&
-              (uri.host == 'localhost' || uri.host == '127.0.0.1')) {
-            return uri.replace(host: '10.0.2.2').toString();
-          }
+    final uri = Uri.tryParse(resolved);
+    if (uri != null) {
+      if (kIsWeb) {
+        if (uri.host == '10.0.2.2' || uri.host == '127.0.0.1') {
+          return uri.replace(host: 'localhost').toString();
         }
-      } catch (_) {}
+      } else if (defaultTargetPlatform == TargetPlatform.android) {
+        if (uri.host == 'localhost' || uri.host == '127.0.0.1') {
+          return uri.replace(host: '10.0.2.2').toString();
+        }
+      }
     }
 
     return resolved;
@@ -33,14 +36,25 @@ class ApiConfig {
   /// Server origin tanpa suffix /api (misal: http://localhost:5000)
   static String get serverOrigin => baseUrl.replaceAll(RegExp(r'/api/?$'), '');
 
-  /// Resolves relative path (misal /uploads/...) menjadi URL lengkap
+  /// Resolves relative path (misal /uploads/...) atau URL localhost/10.0.2.2 menjadi URL yang aman untuk platform aktif
   static String resolveUrl(String? path) {
     if (path == null || path.trim().isEmpty) return '';
-    final trimmed = path.trim();
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      return trimmed;
+    final normalized = path.trim().replaceAll('\\', '/');
+    if (normalized.startsWith('http://') || normalized.startsWith('https://')) {
+      final uri = Uri.tryParse(normalized);
+      if (uri != null &&
+          (uri.host == 'localhost' ||
+              uri.host == '127.0.0.1' ||
+              uri.host == '10.0.2.2')) {
+        final targetHost = (!kIsWeb &&
+                defaultTargetPlatform == TargetPlatform.android)
+            ? '10.0.2.2'
+            : 'localhost';
+        return uri.replace(host: targetHost).toString();
+      }
+      return normalized;
     }
-    final clean = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    final clean = normalized.startsWith('/') ? normalized : '/$normalized';
     return '$serverOrigin$clean';
   }
 

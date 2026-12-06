@@ -62,6 +62,8 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
       _selectedCoupon?.discountFor(_viewModel.totalAmount) ?? 0;
   int get _finalTotal => _viewModel.totalAmount - _discount;
 
+  String _profilePhoneFallback = '';
+
   @override
   void initState() {
     super.initState();
@@ -138,12 +140,13 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
           rawEmail.toLowerCase() != 'null') {
         _emailController.text = rawEmail;
       }
-      if (_phoneController.text.trim().isEmpty &&
-          rawPhone.isNotEmpty &&
-          rawPhone.toLowerCase() != 'null') {
+      if (rawPhone.isNotEmpty && rawPhone.toLowerCase() != 'null') {
         final normalizedPhone = _normalizePhone(rawPhone);
         if (normalizedPhone.isNotEmpty) {
-          _phoneController.text = normalizedPhone;
+          _profilePhoneFallback = normalizedPhone;
+          if (_phoneController.text.trim().isEmpty) {
+            _phoneController.text = normalizedPhone;
+          }
         }
       }
 
@@ -1501,7 +1504,9 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
 
                 final buyerName = _nameController.text.trim();
                 final buyerEmail = _emailController.text.trim();
-                final buyerPhone = phoneDigits;
+                final buyerPhone = phoneDigits.isNotEmpty
+                    ? phoneDigits
+                    : _profilePhoneFallback;
 
                 final ticketTypeName = _viewModel.isPresaleMode &&
                         _viewModel.selectedPresaleTier != null
@@ -1527,6 +1532,7 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                   eventId: widget.eventId,
                   couponCode: _selectedCoupon?.code,
                   userId: UserSession.instance.userId,
+                  ticketType: ticketTypeName,
                 );
 
                 if (!mounted) return;
@@ -1577,23 +1583,54 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                     (chargeResult?['gross_amount'] as num?)?.toInt() ??
                         _finalTotal;
 
+                final resolvedBuyerName = (chargeResult?['nama_pemesan'] ??
+                        chargeResult?['customer_name'] ??
+                        buyerName)
+                    .toString()
+                    .trim();
+                final resolvedBuyerEmail = (chargeResult?['email_pemesan'] ??
+                        chargeResult?['customer_email'] ??
+                        buyerEmail)
+                    .toString()
+                    .trim();
+                final resolvedBuyerPhone = (chargeResult?['no_whatsapp'] ??
+                        chargeResult?['customer_phone'] ??
+                        buyerPhone)
+                    .toString()
+                    .trim();
+                final resolvedTicketType = (chargeResult?['jenis_tiket'] ??
+                        chargeResult?['tier_name'] ??
+                        ticketTypeName)
+                    .toString()
+                    .trim();
+
                 if (isCash) {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => StrukTiketView(
-                        bookingId: 'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}',
+                        bookingId: finalOrderId.isNotEmpty
+                            ? finalOrderId
+                            : 'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}',
+                        orderId: finalOrderId.isNotEmpty ? finalOrderId : null,
                         eventTitle: widget.eventTitle,
                         category: widget.category,
                         eventTime: widget.time,
                         eventLocation: widget.location,
-                        buyerName: buyerName,
-                        buyerEmail: buyerEmail,
-                        buyerPhone: buyerPhone,
-                        ticketType: ticketTypeName,
+                        buyerName: resolvedBuyerName.isNotEmpty
+                            ? resolvedBuyerName
+                            : buyerName,
+                        buyerEmail: resolvedBuyerEmail.isNotEmpty
+                            ? resolvedBuyerEmail
+                            : buyerEmail,
+                        buyerPhone: resolvedBuyerPhone,
+                        ticketType: resolvedTicketType.isNotEmpty
+                            ? resolvedTicketType
+                            : ticketTypeName,
                         ticketCount: _viewModel.ticketQuantity,
                         totalPrice: _viewModel.formatRupiah(paidAmount),
                         paymentMethod: _viewModel.selectedPaymentMethod.label,
+                        transactionStatus: 'pending',
                       ),
                     ),
                   );
@@ -1671,14 +1708,22 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
                           bookingId: finalOrderId.isNotEmpty
                               ? finalOrderId
                               : 'RBR-TKT-${DateTime.now().millisecondsSinceEpoch}',
+                          orderId:
+                              finalOrderId.isNotEmpty ? finalOrderId : null,
                           eventTitle: widget.eventTitle,
                           category: widget.category,
                           eventTime: widget.time,
                           eventLocation: widget.location,
-                          buyerName: buyerName,
-                          buyerEmail: buyerEmail,
-                          buyerPhone: buyerPhone,
-                          ticketType: ticketTypeName,
+                          buyerName: resolvedBuyerName.isNotEmpty
+                              ? resolvedBuyerName
+                              : buyerName,
+                          buyerEmail: resolvedBuyerEmail.isNotEmpty
+                              ? resolvedBuyerEmail
+                              : buyerEmail,
+                          buyerPhone: resolvedBuyerPhone,
+                          ticketType: resolvedTicketType.isNotEmpty
+                              ? resolvedTicketType
+                              : ticketTypeName,
                           ticketCount: _viewModel.ticketQuantity,
                           totalPrice: _viewModel.formatRupiah(paidAmount),
                           paymentMethod: resolvedPaymentMethod,

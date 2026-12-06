@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:mobile_app/core/config/api_config.dart';
+import 'package:mobile_app/core/services/payment_service.dart';
 import 'package:mobile_app/features/kedai_kopi/models/cart_item_model.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/features/home/views/main_screen.dart';
@@ -12,6 +14,7 @@ class StrukPembayaranView extends StatefulWidget {
   final int? totalPrice;
   final int? subtotal;
   final String orderNumber;
+  final String? orderCode;
   final String paymentMethod;
   final String tableName;
   final String? transactionTime;
@@ -26,6 +29,7 @@ class StrukPembayaranView extends StatefulWidget {
     this.totalPrice,
     this.subtotal,
     this.orderNumber = '#ORD-9042',
+    this.orderCode,
     this.paymentMethod = 'QRIS (INSTAN)',
     this.tableName = 'Meja No. 04 (Dine-In)',
     this.transactionTime,
@@ -39,36 +43,104 @@ class StrukPembayaranView extends StatefulWidget {
   State<StrukPembayaranView> createState() => _StrukPembayaranViewState();
 }
 
-class _StrukPembayaranViewState extends State<StrukPembayaranView> {
+class _StrukPembayaranViewState extends State<StrukPembayaranView>
+    with WidgetsBindingObserver {
   late List<CartItem> _cartItems;
   int? _totalPrice;
   late String _paymentMethod;
   late String _tableName;
+  late String _displayOrderNumber;
   String? _transactionTime;
-  String? _transactionStatus;
+  String? _paymentStatus;
+  String? _kitchenStatus;
+  Timer? _syncTimer;
+  int _pollAttempts = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _cartItems = widget.cartItems;
     _totalPrice = widget.totalPrice;
     _paymentMethod = widget.paymentMethod;
     _tableName = widget.tableName;
+    _displayOrderNumber = widget.orderNumber;
     _transactionTime = widget.transactionTime;
-    _transactionStatus = widget.transactionStatus;
+    _paymentStatus = _normalizePaymentStatus(widget.transactionStatus);
     _fetchOrderDetailWithRetry();
   }
 
+  @override
+  void dispose() {
+    _syncTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      final code = _cleanOrderCode;
+      if (code.isNotEmpty && code != 'ORD-9042') {
+        _fetchOrderDetail(code);
+      }
+    }
+  }
+
   String get _cleanOrderCode {
-    final raw = widget.orderNumber.trim();
+    final preferred = (widget.orderCode ?? '').trim();
+    final raw = preferred.isNotEmpty ? preferred : widget.orderNumber.trim();
     return raw.startsWith('#') ? raw.substring(1).trim() : raw;
   }
 
+  /// Normalisasi kolom status pembayaran (dipisahkan dari status pesanan dapur).
+  String? _normalizePaymentStatus(dynamic raw, {bool? isPaidFlag}) {
+    if (isPaidFlag == true) return 'settlement';
+    final normalized = (raw ?? '').toString().trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    switch (normalized) {
+      case 'paid':
+      case 'settlement':
+      case 'capture':
+      case 'lunas':
+        return 'settlement';
+      case 'pending':
+      case 'unpaid':
+      case 'menunggu':
+      case 'menunggu pembayaran':
+        return 'pending';
+      case 'expire':
+      case 'expired':
+        return 'expire';
+      case 'cancel':
+      case 'cancelled':
+      case 'deny':
+      case 'failed':
+        return 'cancel';
+      default:
+        // Abaikan status pesanan dapur (mis. preparing, disiapkan, completed, selesai)
+        return null;
+    }
+  }
+
+  String? _extractPaymentStatusFromMap(Map<String, dynamic> data) {
+    if (data['is_paid'] == true) return 'settlement';
+    final candidates = [
+      _normalizePaymentStatus(data['payment_status']),
+      _normalizePaymentStatus(data['midtrans_status']),
+      _normalizePaymentStatus(data['transaction_status']),
+    ].whereType<String>().toList();
+
+    if (candidates.contains('settlement')) return 'settlement';
+    if (candidates.contains('expire')) return 'expire';
+    if (candidates.contains('cancel')) return 'cancel';
+    if (candidates.contains('pending')) return 'pending';
+    return null;
+  }
+
   bool _isPendingStatus(String? status) {
-    final normalized = (status ?? '').trim().toLowerCase();
-    return normalized == 'pending' ||
-        normalized == 'unpaid' ||
-        normalized == 'menunggu';
+    final normalized = _normalizePaymentStatus(status);
+    return normalized == 'pending';
   }
 
   Future<void> _fetchOrderDetailWithRetry() async {
@@ -76,71 +148,140 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView> {
     if (code.isEmpty || code == 'ORD-9042') return;
 
     await _fetchOrderDetail(code);
+    if (!mounted || !_isPendingStatus(_paymentStatus)) return;
 
-    for (int attempt = 0; attempt < 2; attempt++) {
-      if (!mounted || !_isPendingStatus(_transactionStatus)) return;
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (!mounted) return;
+    _syncTimer?.cancel();
+    _pollAttempts = 0;
+    _syncTimer = Timer.periodic(const Duration(seconds: 4), (timer) async {
+      if (!mounted || !_isPendingStatus(_paymentStatus) || _pollAttempts >= 15) {
+        timer.cancel();
+        return;
+      }
+      _pollAttempts++;
       await _fetchOrderDetail(code);
-    }
+    });
   }
 
   Future<void> _fetchOrderDetail(String code) async {
     try {
-      final uri = Uri.parse(
+      final baseUri = Uri.parse(
         '${ApiConfig.kedaiOrdersUrl}/${Uri.encodeComponent(code)}',
       );
+      final uri = baseUri.replace(
+        queryParameters: {
+          ...baseUri.queryParameters,
+          '_ts': DateTime.now().millisecondsSinceEpoch.toString(),
+        },
+      );
       final response = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200 || !mounted) return;
 
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) return;
+      bool orderFoundFromKedaiApi = false;
+      String? resolvedPaymentStatus;
+      String? resolvedKitchenStatus;
+      String? resolvedOrderCode;
+      String serverPaymentMethod = '';
+      int? serverTotalPrice;
+      String serverTable = '';
+      List<CartItem>? parsedItems;
 
-      final rawData = decoded['data'];
-      final Map<String, dynamic> data = rawData is Map<String, dynamic>
-          ? rawData
-          : (rawData is Map ? Map<String, dynamic>.from(rawData) : decoded);
+      if (response.statusCode == 200 && mounted) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          final rawData = decoded['data'];
+          final Map<String, dynamic> data = rawData is Map<String, dynamic>
+              ? rawData
+              : (rawData is Map ? Map<String, dynamic>.from(rawData) : decoded);
 
-      final rawPayStatus =
-          (data['transaction_status'] ?? data['payment_status'] ?? '')
-              .toString()
-              .trim()
-              .toLowerCase();
+          orderFoundFromKedaiApi = true;
+          resolvedPaymentStatus = _extractPaymentStatusFromMap(data);
 
-      String? resolvedStatus;
-      if (rawPayStatus == 'unpaid') {
-        resolvedStatus = 'pending';
-      } else if (rawPayStatus.isNotEmpty) {
-        resolvedStatus = rawPayStatus;
+          // Simpan status pesanan dapur secara terpisah agar tidak bercampur dengan status pembayaran
+          final rawKitchen =
+              (data['status'] ?? data['order_status'] ?? '').toString().trim();
+          if (rawKitchen.isNotEmpty) {
+            resolvedKitchenStatus = rawKitchen;
+          }
+
+          final serverCode =
+              (data['order_code'] ?? data['id'] ?? '').toString().trim();
+          if (serverCode.isNotEmpty) {
+            resolvedOrderCode = serverCode;
+          }
+
+          serverPaymentMethod =
+              (data['payment_method'] ?? '').toString().trim();
+          serverTotalPrice =
+              int.tryParse((data['total_price'] ?? '').toString());
+          serverTable = (data['table_number'] ?? '').toString().trim();
+          final serverItems = data['items'];
+
+          if (widget.cartItems.isEmpty &&
+              serverItems is List &&
+              serverItems.isNotEmpty) {
+            parsedItems = serverItems.whereType<Map>().map((item) {
+              final map = Map<String, dynamic>.from(item);
+              return CartItem(
+                name: (map['name'] ?? map['title'] ?? 'Pesanan').toString(),
+                price: int.tryParse((map['price'] ?? 0).toString()) ?? 0,
+                quantity: int.tryParse(
+                        (map['qty'] ?? map['quantity'] ?? 1).toString()) ??
+                    1,
+              );
+            }).toList();
+          }
+        }
       }
 
-      final serverPaymentMethod =
-          (data['payment_method'] ?? '').toString().trim();
-      final serverTotalPrice =
-          int.tryParse((data['total_price'] ?? '').toString());
-      final serverTable = (data['table_number'] ?? '').toString().trim();
-      final serverItems = data['items'];
+      // Fallback / verifikasi tambahan ke /api/payment/status/:orderCode jika masih pending atau belum tersinkron
+      if (resolvedPaymentStatus == null ||
+          _isPendingStatus(resolvedPaymentStatus)) {
+        final lookupCode = (resolvedOrderCode != null &&
+                resolvedOrderCode.isNotEmpty)
+            ? resolvedOrderCode
+            : code;
+        final paymentStatusData =
+            await PaymentService.checkPaymentStatus(lookupCode);
+        if (paymentStatusData != null && mounted) {
+          final gatewayPaymentStatus =
+              _extractPaymentStatusFromMap(paymentStatusData);
+          final hasKnownRecord = orderFoundFromKedaiApi ||
+              paymentStatusData['is_paid'] == true ||
+              paymentStatusData['is_expired'] == true ||
+              paymentStatusData['payment_method'] != null ||
+              paymentStatusData['payment_type'] != null ||
+              paymentStatusData['gross_amount'] != null;
 
-      List<CartItem>? parsedItems;
-      if (widget.cartItems.isEmpty &&
-          serverItems is List &&
-          serverItems.isNotEmpty) {
-        parsedItems = serverItems.whereType<Map>().map((item) {
-          final map = Map<String, dynamic>.from(item);
-          return CartItem(
-            name: (map['name'] ?? map['title'] ?? 'Pesanan').toString(),
-            price: int.tryParse((map['price'] ?? 0).toString()) ?? 0,
-            quantity:
-                int.tryParse((map['qty'] ?? map['quantity'] ?? 1).toString()) ??
-                    1,
-          );
-        }).toList();
+          if (gatewayPaymentStatus == 'settlement' ||
+              gatewayPaymentStatus == 'expire' ||
+              gatewayPaymentStatus == 'cancel') {
+            resolvedPaymentStatus = gatewayPaymentStatus;
+          } else if (gatewayPaymentStatus != null && hasKnownRecord) {
+            resolvedPaymentStatus = gatewayPaymentStatus;
+          }
+
+          final pm =
+              (paymentStatusData['payment_method'] ?? '').toString().trim();
+          if (pm.isNotEmpty) {
+            serverPaymentMethod = pm;
+          }
+        }
       }
 
       if (!mounted) return;
       setState(() {
-        if (resolvedStatus != null) {
-          _transactionStatus = resolvedStatus;
+        if (resolvedPaymentStatus != null) {
+          _paymentStatus = resolvedPaymentStatus;
+          if (!_isPendingStatus(resolvedPaymentStatus)) {
+            _syncTimer?.cancel();
+          }
+        }
+        if (resolvedKitchenStatus != null) {
+          _kitchenStatus = resolvedKitchenStatus;
+        }
+        if (resolvedOrderCode != null &&
+            resolvedOrderCode.isNotEmpty &&
+            !_displayOrderNumber.toUpperCase().startsWith('RBR-')) {
+          _displayOrderNumber = resolvedOrderCode;
         }
         if (serverPaymentMethod.isNotEmpty &&
             !(serverPaymentMethod.toLowerCase() == 'kasir' &&
@@ -168,9 +309,12 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView> {
   bool get _isKedaiOrder =>
       _tableName.toLowerCase().contains('meja') ||
       _tableName.toLowerCase().contains('dine-in') ||
-      widget.orderNumber.startsWith('ORD-') ||
-      widget.orderNumber.startsWith('#ORD-') ||
-      widget.orderNumber.startsWith('RBR-KEDAI');
+      _tableName.toLowerCase().contains('take away') ||
+      _displayOrderNumber.startsWith('ORD-') ||
+      _displayOrderNumber.startsWith('#ORD-') ||
+      _displayOrderNumber.startsWith('RBR-KEDAI') ||
+      _displayOrderNumber.startsWith('RBR-ORD') ||
+      _cleanOrderCode.startsWith('RBR-KEDAI');
 
   int get _effectiveTotal {
     if (_totalPrice != null) return _totalPrice!;
@@ -249,9 +393,18 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView> {
               ],
             ),
             body: SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                child: Column(
+              child: RefreshIndicator(
+                color: AppColors.maroon,
+                onRefresh: () async {
+                  final code = _cleanOrderCode;
+                  if (code.isNotEmpty && code != 'ORD-9042') {
+                    await _fetchOrderDetail(code);
+                  }
+                },
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  child: Column(
                   children: [
                     const SizedBox(height: 10),
                     // Status Header
@@ -287,7 +440,7 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView> {
                                     color: AppColors.textMuted),
                               ),
                               Text(
-                                widget.orderNumber,
+                                _displayOrderNumber,
                                 style: GoogleFonts.plusJakartaSans(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
@@ -374,6 +527,7 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView> {
                     ),
                   ],
                 ),
+                ),
               ),
             ),
           ),
@@ -383,21 +537,27 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView> {
   }
 
   String _statusBadgeText() {
-    final status = (_transactionStatus ?? 'settlement').toLowerCase().trim();
+    // Gunakan status pembayaran (_paymentStatus), bukan status pesanan dapur (_kitchenStatus).
+    final String? _ = _kitchenStatus;
+    final status = (_paymentStatus ?? 'settlement').toLowerCase().trim();
     switch (status) {
       case 'settlement':
       case 'paid':
       case 'capture':
       case 'lunas':
-      case 'selesai':
         return 'LUNAS (SETTLEMENT)';
       case 'pending':
+      case 'unpaid':
+      case 'menunggu':
+      case 'menunggu pembayaran':
         return 'MENUNGGU';
       case 'expire':
       case 'expired':
         return 'KEDALUWARSA';
       case 'cancel':
+      case 'cancelled':
       case 'deny':
+      case 'failed':
         return 'DIBATALKAN';
       default:
         return status.toUpperCase();
@@ -405,31 +565,45 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView> {
   }
 
   Widget _buildHeaderStatus() {
-    final status = (_transactionStatus ?? 'settlement').toLowerCase().trim();
+    // Badge atas wajib membaca kolom status pembayaran (_paymentStatus).
+    final status = (_paymentStatus ?? 'settlement').toLowerCase().trim();
     final bool isExpired = status == 'expire' || status == 'expired';
-    final bool isPending = status == 'pending';
+    final bool isCancelled = status == 'cancel' ||
+        status == 'cancelled' ||
+        status == 'deny' ||
+        status == 'failed';
+    final bool isPending = status == 'pending' ||
+        status == 'unpaid' ||
+        status == 'menunggu' ||
+        status == 'menunggu pembayaran';
 
-    final Color circleColor = isExpired
+    final Color circleColor = (isExpired || isCancelled)
         ? const Color(0xFFDC2626)
         : (isPending ? const Color(0xFFD97706) : AppColors.maroon);
 
-    final IconData icon = isExpired
+    final IconData icon = (isExpired || isCancelled)
         ? Icons.close_rounded
         : (isPending ? Icons.access_time_rounded : Icons.check);
 
     final String badgeText = isExpired
         ? 'TRANSAKSI KEDALUWARSA'
-        : (isPending ? 'MENUNGGU PEMBAYARAN' : 'TRANSAKSI TERVERIFIKASI');
+        : isCancelled
+            ? 'TRANSAKSI DIBATALKAN'
+            : (isPending ? 'MENUNGGU PEMBAYARAN' : 'TRANSAKSI TERVERIFIKASI');
 
     final String titleText = isExpired
         ? 'Pembayaran Kedaluwarsa'
-        : (isPending ? 'Menunggu Pembayaran' : 'Pembayaran Berhasil');
+        : isCancelled
+            ? 'Pembayaran Dibatalkan'
+            : (isPending ? 'Menunggu Pembayaran' : 'Pembayaran Berhasil');
 
     final String descText = isExpired
         ? 'Waktu pembayaran transaksi telah berakhir. Silakan lakukan pemesanan ulang.'
-        : (isPending
-            ? 'Pesanan telah diterima. Silakan selesaikan pembayaran ke kasir atau transfer VA.'
-            : 'E-tiket / resi telah terbit dan dikirimkan secara otomatis ke email Anda.');
+        : isCancelled
+            ? 'Transaksi pembayaran dibatalkan. Silakan lakukan pemesanan ulang.'
+            : (isPending
+                ? 'Pesanan telah diterima. Silakan selesaikan pembayaran ke kasir atau transfer VA.'
+                : 'E-tiket / resi telah terbit dan dikirimkan secara otomatis ke email Anda.');
 
     return Column(
       children: [

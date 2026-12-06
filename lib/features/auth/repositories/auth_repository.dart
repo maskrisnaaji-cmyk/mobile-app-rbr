@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -91,31 +90,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
   AuthRepositoryImpl({http.Client? client}) : _client = client ?? http.Client();
 
-  String get _loginUrl {
-    if (kIsWeb) {
-      return 'http://localhost:5000/api/auth/login';
-    } else {
-      try {
-        if (Platform.isAndroid) {
-          return 'http://10.0.2.2:5000/api/auth/login';
-        }
-      } catch (_) {}
-      return 'http://localhost:5000/api/auth/login';
-    }
-  }
+  String get _loginUrl => ApiConfig.loginUrl;
 
-  String get _registerUrl {
-    if (kIsWeb) {
-      return 'http://localhost:5000/api/auth/register';
-    } else {
-      try {
-        if (Platform.isAndroid) {
-          return 'http://10.0.2.2:5000/api/auth/register';
-        }
-      } catch (_) {}
-      return 'http://localhost:5000/api/auth/register';
-    }
-  }
+  String get _registerUrl => ApiConfig.registerUrl;
 
   @override
   Future<void> initGoogleSignIn() async {

@@ -153,7 +153,13 @@ class _VaPaymentViewState extends State<VaPaymentView> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => widget.nextScreen ?? const StrukPembayaranView(),
+            builder: (_) =>
+                widget.nextScreen ??
+                StrukPembayaranView(
+                  orderNumber: widget.kedaiOrderCode ?? widget.orderNumber,
+                  orderCode: widget.kedaiOrderCode,
+                  transactionStatus: 'settlement',
+                ),
           ),
         );
       });
@@ -207,7 +213,13 @@ class _VaPaymentViewState extends State<VaPaymentView> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => widget.nextScreen ?? const StrukPembayaranView(),
+            builder: (_) =>
+                widget.nextScreen ??
+                StrukPembayaranView(
+                  orderNumber: widget.kedaiOrderCode ?? widget.orderNumber,
+                  orderCode: widget.kedaiOrderCode,
+                  transactionStatus: 'settlement',
+                ),
           ),
         );
       });

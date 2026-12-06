@@ -223,21 +223,25 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                   ],
                 ),
                 OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
+                  onPressed: () async {
+                    await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => StrukPembayaranView(
                           orderNumber: order.orderNumber,
+                          orderCode: order.orderNumber,
                           paymentMethod: _formatPaymentLabel(order.payment),
                           tableName: order.meja,
                           vaNumber: order.vaNumber,
                           billerCode: order.billerCode,
                           billKey: order.billKey,
-                          transactionStatus: order.status,
+                          transactionStatus: _resolveOrderTransactionStatus(order),
                         ),
                       ),
                     );
+                    if (mounted) {
+                      _viewModel.loadProfile();
+                    }
                   },
                   icon: const Icon(Icons.receipt_outlined, size: 14),
                   label: Text('Lihat Struk',
@@ -410,6 +414,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                       MaterialPageRoute(
                         builder: (_) => StrukTiketView(
                           bookingId: ticket.bookingId,
+                          orderId: ticket.orderId,
                           eventTitle: ticket.eventTitle,
                           category: ticket.category,
                           eventTime: ticket.eventTime,
@@ -418,6 +423,11 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                           ticketCount: ticket.ticketCount,
                           totalPrice: ticket.totalPrice,
                           paymentMethod: _formatPaymentLabel(ticket.payment),
+                          buyerName: (ticket.buyerName ?? '').isNotEmpty
+                              ? ticket.buyerName!
+                              : 'Pengunjung RBR',
+                          buyerEmail: ticket.buyerEmail ?? '',
+                          buyerPhone: ticket.buyerPhone ?? '',
                           vaNumber: ticket.vaNumber,
                           billerCode: ticket.billerCode,
                           billKey: ticket.billKey,
@@ -508,6 +518,41 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     );
   }
 
+  static String _resolveOrderTransactionStatus(PesananKedaiModel order) {
+    final ms = (order.midtransStatus ?? '').trim().toLowerCase();
+    final ps = (order.paymentStatus ?? '').trim().toLowerCase();
+    if (ms == 'paid' ||
+        ms == 'settlement' ||
+        ms == 'capture' ||
+        ms == 'lunas' ||
+        ps == 'paid' ||
+        ps == 'settlement' ||
+        ps == 'capture' ||
+        ps == 'lunas') {
+      return 'settlement';
+    }
+    if (ms == 'expired' ||
+        ms == 'expire' ||
+        ps == 'expired' ||
+        ps == 'expire') {
+      return 'expire';
+    }
+    if (ms == 'cancel' ||
+        ms == 'cancelled' ||
+        ms == 'deny' ||
+        ms == 'failed' ||
+        ps == 'cancel' ||
+        ps == 'cancelled' ||
+        ps == 'deny' ||
+        ps == 'failed') {
+      return 'cancel';
+    }
+    if (ms == 'pending' || ps == 'unpaid' || ps == 'pending') {
+      return 'pending';
+    }
+    return 'pending';
+  }
+
   Widget _buildStatusBadge(String status) {
     Color bg;
     Color fg;
@@ -516,11 +561,16 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     switch (status.toLowerCase().trim()) {
       case 'settlement':
       case 'paid':
+      case 'lunas':
+      case 'capture':
         bg = const Color(0xFFDCFCE7);
         fg = const Color(0xFF15803D);
         label = 'SETTLEMENT (LUNAS)';
         break;
       case 'pending':
+      case 'unpaid':
+      case 'menunggu':
+      case 'menunggu pembayaran':
         bg = const Color(0xFFFEF9C3);
         fg = const Color(0xFFB45309);
         label = 'PENDING';

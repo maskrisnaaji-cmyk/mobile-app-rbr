@@ -20,6 +20,8 @@ abstract class BookingPaymentRepository {
     List<Map<String, dynamic>>? items,
     String? couponCode,
     dynamic userId,
+    String? ticketType,
+    int? quantity,
   });
 
   Future<Map<String, dynamic>?> checkPaymentStatus(String orderId);
@@ -69,6 +71,8 @@ class BookingPaymentRepositoryImpl implements BookingPaymentRepository {
     List<Map<String, dynamic>>? items,
     String? couponCode,
     dynamic userId,
+    String? ticketType,
+    int? quantity,
   }) {
     return PaymentService.createCharge(
       orderId: orderId,
@@ -83,6 +87,8 @@ class BookingPaymentRepositoryImpl implements BookingPaymentRepository {
       items: items,
       couponCode: couponCode,
       userId: userId,
+      ticketType: ticketType,
+      quantity: quantity,
     );
   }
 

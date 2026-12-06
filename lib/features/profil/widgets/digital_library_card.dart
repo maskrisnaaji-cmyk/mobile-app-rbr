@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/features/profil/models/profil_model.dart';
 
@@ -13,11 +15,15 @@ class DigitalLibraryCard extends StatelessWidget {
   const DigitalLibraryCard({super.key, required this.profile});
 
   ImageProvider<Object>? _photoProvider() {
-    final photoUrl = profile.photoUrl?.trim();
+    final photoUrl = profile.photoUrl?.trim().replaceAll('\\', '/');
     if (photoUrl == null || photoUrl.isEmpty) return null;
-    if (photoUrl.startsWith('http://') || photoUrl.startsWith('https://')) {
-      return NetworkImage(photoUrl);
+    if (photoUrl.startsWith('http://') ||
+        photoUrl.startsWith('https://') ||
+        photoUrl.startsWith('/uploads/') ||
+        photoUrl.startsWith('uploads/')) {
+      return NetworkImage(ApiConfig.resolveUrl(photoUrl));
     }
+    if (kIsWeb) return null;
     return FileImage(File(photoUrl));
   }
 

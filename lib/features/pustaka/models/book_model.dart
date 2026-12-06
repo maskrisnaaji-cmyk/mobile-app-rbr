@@ -99,21 +99,19 @@ class Book {
     final str = rawUrl.toString().trim();
     if (str.isEmpty || str == '-' || str == 'null') return null;
 
-    if (str.startsWith('http://') || str.startsWith('https://')) {
-      return str;
-    }
-
-    final clean = str.startsWith('/') ? str : '/$str';
-    return '${ApiConfig.serverOrigin}$clean';
+    return ApiConfig.resolveUrl(str);
   }
 
   /// Helper untuk memastikan URL/path cover buku terpetakan dengan benar (Vercel Blob / Cloud URL / Local Asset)
   static String resolveCoverImageUrl(dynamic rawImage, {String title = ''}) {
-    String img = rawImage?.toString().trim() ?? '';
+    String img = rawImage?.toString().trim().replaceAll('\\', '/') ?? '';
 
-    // URL Cloud (Vercel Blob / HTTPS / HTTP)
-    if (img.startsWith('http://') || img.startsWith('https://')) {
-      return img;
+    // URL Cloud (Vercel Blob / HTTPS / HTTP / backend uploads)
+    if (img.startsWith('http://') ||
+        img.startsWith('https://') ||
+        img.startsWith('/uploads/') ||
+        img.startsWith('uploads/')) {
+      return ApiConfig.resolveUrl(img);
     }
 
     // Fallback otomatis jika kosong berdasarkan judul buku

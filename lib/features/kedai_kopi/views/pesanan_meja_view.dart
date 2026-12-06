@@ -964,16 +964,10 @@ class _PesananMejaViewState extends State<PesananMejaView> {
           final isQris = paymentMethod == 0;
           final isVa = paymentMethod == 2;
 
-          final strukView = StrukPembayaranView(
-            orderNumber: orderNo,
-            tableName: '$table (Dine-In)',
-            cartItems: items,
-            subtotal: _subtotal,
-            totalPrice: total,
-            paymentMethod: isQris
-                ? 'QRIS (INSTAN)'
-                : (isVa ? 'Transfer Bank (VA)' : 'Bayar di Kasir (Tunai)'),
-          );
+          final strukTableName = '$table (Dine-In)';
+          final strukPaymentMethod = isQris
+              ? 'QRIS (INSTAN)'
+              : (isVa ? 'Transfer Bank (VA)' : 'Bayar di Kasir (Tunai)');
 
           if (isQris || isVa) {
             // ── Alur Pembayaran Midtrans Sandbox (QRIS & Virtual Account) ────
@@ -1054,7 +1048,18 @@ class _PesananMejaViewState extends State<PesananMejaView> {
               return;
             }
 
-            final finalOrderId = chargeResult?['order_id'] ?? cleanOrder;
+            final finalOrderId =
+                (chargeResult?['order_id'] ?? cleanOrder).toString();
+            final nextStrukView = StrukPembayaranView(
+              orderNumber: finalOrderId,
+              orderCode: cleanOrder,
+              tableName: strukTableName,
+              cartItems: items,
+              subtotal: _subtotal,
+              totalPrice: total,
+              paymentMethod: strukPaymentMethod,
+              transactionStatus: 'settlement',
+            );
 
             final redirectUrl = chargeResult?['redirect_url']?.toString();
             if (redirectUrl != null && redirectUrl.isNotEmpty) {
@@ -1068,19 +1073,17 @@ class _PesananMejaViewState extends State<PesananMejaView> {
                 final actualPaymentMethod =
                     snapResult?['payment_method']?.toString();
                 final resolvedStrukView = StrukPembayaranView(
-                  orderNumber: orderNo,
-                  tableName: '$table (Dine-In)',
+                  orderNumber: finalOrderId,
+                  orderCode: cleanOrder,
+                  tableName: strukTableName,
                   cartItems: items,
                   subtotal: _subtotal,
                   totalPrice: total,
                   paymentMethod: (actualPaymentMethod != null &&
                           actualPaymentMethod.isNotEmpty)
                       ? actualPaymentMethod
-                      : (isQris
-                          ? 'QRIS (INSTAN)'
-                          : (isVa
-                              ? 'Transfer Bank (VA)'
-                              : 'Bayar di Kasir (Tunai)')),
+                      : strukPaymentMethod,
+                  transactionStatus: 'settlement',
                 );
                 Navigator.push(
                   context,
@@ -1124,7 +1127,7 @@ class _PesananMejaViewState extends State<PesananMejaView> {
                     qrUrl: effectiveQrUrl,
                     qrString: effectiveQrString,
                     buttonLabel: 'CEK STATUS PEMBAYARAN',
-                    nextScreen: strukView,
+                    nextScreen: nextStrukView,
                     kedaiOrderCode: cleanOrder,
                     createdAt: createdAt,
                     expiredAt: expiredAt,
@@ -1149,7 +1152,7 @@ class _PesananMejaViewState extends State<PesananMejaView> {
                     billerCode: chargeResult?['biller_code'] as String?,
                     billKey: chargeResult?['bill_key'] as String?,
                     buttonLabel: 'CEK STATUS PEMBAYARAN',
-                    nextScreen: strukView,
+                    nextScreen: nextStrukView,
                     kedaiOrderCode: cleanOrder,
                     createdAt: createdAt,
                     expiredAt: expiredAt,
@@ -1214,10 +1217,29 @@ class _PesananMejaViewState extends State<PesananMejaView> {
             ),
           );
 
+          final createdOrderData = createdOrder['data'];
+          final actualCashOrderCode = (createdOrderData is Map
+                  ? (createdOrderData['order_code'] ?? createdOrderData['id'])
+                  : (createdOrder['order_code'] ?? createdOrder['id']))
+              ?.toString();
+          final effectiveCashOrderCode =
+              (actualCashOrderCode != null && actualCashOrderCode.isNotEmpty)
+                  ? actualCashOrderCode
+                  : orderNo;
+
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => strukView,
+              builder: (_) => StrukPembayaranView(
+                orderNumber: effectiveCashOrderCode,
+                orderCode: effectiveCashOrderCode,
+                tableName: strukTableName,
+                cartItems: items,
+                subtotal: _subtotal,
+                totalPrice: total,
+                paymentMethod: strukPaymentMethod,
+                transactionStatus: 'pending',
+              ),
             ),
           );
         },
