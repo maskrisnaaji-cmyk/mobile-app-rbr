@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -85,65 +86,80 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
     _timeoutTimer = null;
   }
 
+  String _normalizeUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.contains('drive.google.com')) {
+      return trimmed.replaceFirst(
+        RegExp(r'/(view|edit)/?(\?.*)?$'),
+        '/preview',
+      );
+    }
+    return trimmed;
+  }
+
   void _initWebView() {
     try {
-      final controller = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(const Color(0xFF231F1D))
-        ..setUserAgent(
-          'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-        )
-        ..setNavigationDelegate(
-          NavigationDelegate(
-            onProgress: (int progress) {
-              if (mounted) {
-                setState(() {
-                  _loadingProgress = progress;
-                  if (progress >= 100) {
+      final controller = WebViewController();
+
+      if (!kIsWeb) {
+        controller
+          ..setJavaScriptMode(JavaScriptMode.unrestricted)
+          ..setBackgroundColor(const Color(0xFF231F1D))
+          ..setUserAgent(
+            'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+          )
+          ..setNavigationDelegate(
+            NavigationDelegate(
+              onProgress: (int progress) {
+                if (mounted) {
+                  setState(() {
+                    _loadingProgress = progress;
+                    if (progress >= 100) {
+                      _isLoading = false;
+                      _cancelTimers();
+                    }
+                  });
+                }
+              },
+              onPageStarted: (String url) {
+                if (mounted) {
+                  setState(() {
+                    _isLoading = true;
+                    _errorMessage = null;
+                    _isTakingTooLong = false;
+                  });
+                  _startLoadingTimers();
+                }
+              },
+              onPageFinished: (String url) {
+                if (mounted) {
+                  setState(() {
                     _isLoading = false;
-                    _cancelTimers();
-                  }
-                });
-              }
-            },
-            onPageStarted: (String url) {
-              if (mounted) {
-                setState(() {
-                  _isLoading = true;
-                  _errorMessage = null;
-                  _isTakingTooLong = false;
-                });
-                _startLoadingTimers();
-              }
-            },
-            onPageFinished: (String url) {
-              if (mounted) {
-                setState(() {
-                  _isLoading = false;
-                  _isTakingTooLong = false;
-                });
+                    _isTakingTooLong = false;
+                  });
+                  _cancelTimers();
+                  // Injeksi otomatis pengaturan tampilan buku fisik
+                  _applyBookModeStyles();
+                }
+              },
+              onWebResourceError: (WebResourceError error) {
+                // Abaikan pembatalan request biasa
+                if (error.description.contains('net::ERR_ABORTED')) return;
                 _cancelTimers();
-                // Injeksi otomatis pengaturan tampilan buku fisik
-                _applyBookModeStyles();
-              }
-            },
-            onWebResourceError: (WebResourceError error) {
-              // Abaikan pembatalan request biasa
-              if (error.description.contains('net::ERR_ABORTED')) return;
-              _cancelTimers();
-              if (mounted) {
-                setState(() {
-                  _isLoading = false;
-                  _errorMessage =
-                      'Kendala memuat dokumen (${error.errorCode}): ${error.description}.\nSitus eksternal mungkin membatasi iframe/WebView.';
-                });
-              }
-            },
-          ),
-        );
+                if (mounted) {
+                  setState(() {
+                    _isLoading = false;
+                    _errorMessage =
+                        'Kendala memuat dokumen (${error.errorCode}): ${error.description}.\nSitus eksternal mungkin membatasi iframe/WebView.';
+                  });
+                }
+              },
+            ),
+          );
+      }
 
       // Konfigurasi spesifik platform Android (DOM Storage, Media Playback tanpa gesture, Mixed Content, dsb)
-      if (controller.platform is AndroidWebViewController) {
+      if (!kIsWeb && controller.platform is AndroidWebViewController) {
         final androidController = controller.platform as AndroidWebViewController;
         androidController.setMediaPlaybackRequiresUserGesture(false);
         androidController.setMixedContentMode(MixedContentMode.alwaysAllow);
@@ -152,15 +168,19 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
         androidController.setAllowFileAccess(true);
       }
 
-      String targetUrl = widget.url.trim();
+      String targetUrl = _normalizeUrl(widget.url);
       if (targetUrl.toLowerCase().endsWith('.pdf') && !targetUrl.contains('docs.google.com/gview')) {
         targetUrl = 'https://docs.google.com/gview?embedded=true&url=${Uri.encodeComponent(targetUrl)}';
       }
 
       final uri = Uri.tryParse(targetUrl);
       if (uri != null && uri.hasScheme) {
-        controller.loadRequest(uri);
-        _startLoadingTimers();
+        controller.loadRequest(Uri.parse(targetUrl));
+        if (kIsWeb) {
+          _isLoading = false;
+        } else {
+          _startLoadingTimers();
+        }
       } else {
         setState(() {
           _errorMessage = 'URL dokumen E-Faksimili tidak valid atau tidak lengkap.';
@@ -181,7 +201,7 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
   /// Injeksi CSS & Viewport agar dokumen/flipbook tersaji lurus, simetris, tidak miring,
   /// dan menghilangkan banner/header yang mengganggu sensasi membaca buku fisik.
   Future<void> _applyBookModeStyles() async {
-    if (_controller == null) return;
+    if (kIsWeb || _controller == null) return;
 
     const jsCode = r'''
     (function() {
@@ -286,8 +306,25 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
     });
   }
 
+  void _showWebZoomHint() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Gunakan zoom browser (Ctrl + / -) pada tampilan Web'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+  }
+
   /// Penyesuaian Skala Zoom Baca
   Future<void> _adjustZoom(double factor) async {
+    if (kIsWeb) {
+      _showWebZoomHint();
+      return;
+    }
+
     final nextZoom = (_currentZoom * factor).clamp(0.6, 2.5);
     setState(() {
       _currentZoom = nextZoom;
@@ -307,13 +344,20 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
         } catch(e) {}
       })();
     ''';
-    try {
-      await _controller?.runJavaScript(script);
-    } catch (_) {}
+    if (!kIsWeb) {
+      try {
+        await _controller?.runJavaScript(script);
+      } catch (_) {}
+    }
   }
 
   /// Reset Skala Tampilan Buku
   Future<void> _resetBookScale() async {
+    if (kIsWeb) {
+      _showWebZoomHint();
+      return;
+    }
+
     setState(() {
       _currentZoom = 1.0;
     });
@@ -332,15 +376,20 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
         } catch(e) {}
       })();
     ''';
-    try {
-      await _controller?.runJavaScript(script);
-    } catch (_) {}
+    if (!kIsWeb) {
+      try {
+        await _controller?.runJavaScript(script);
+      } catch (_) {}
+    }
   }
 
   Future<void> _openExternalFallback() async {
     final uri = Uri.tryParse(widget.url.trim());
-    if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (uri != null && uri.hasScheme) {
+      await launchUrl(
+        uri,
+        mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+      );
     }
   }
 
@@ -404,6 +453,15 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
               icon: const Icon(Icons.refresh_rounded, size: 20),
               tooltip: 'Muat Ulang',
               onPressed: () {
+                if (kIsWeb) {
+                  setState(() {
+                    _isLoading = false;
+                    _isTakingTooLong = false;
+                    _errorMessage = null;
+                  });
+                  _initWebView();
+                  return;
+                }
                 setState(() {
                   _isLoading = true;
                   _isTakingTooLong = false;
