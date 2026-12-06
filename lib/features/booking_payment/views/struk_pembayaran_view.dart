@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/features/kedai_kopi/models/cart_item_model.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/features/home/views/main_screen.dart';
 
-class StrukPembayaranView extends StatelessWidget {
+class StrukPembayaranView extends StatefulWidget {
   final List<CartItem> cartItems;
   final int? totalPrice;
   final int? subtotal;
@@ -32,17 +35,147 @@ class StrukPembayaranView extends StatelessWidget {
     this.transactionStatus,
   });
 
+  @override
+  State<StrukPembayaranView> createState() => _StrukPembayaranViewState();
+}
+
+class _StrukPembayaranViewState extends State<StrukPembayaranView> {
+  late List<CartItem> _cartItems;
+  int? _totalPrice;
+  late String _paymentMethod;
+  late String _tableName;
+  String? _transactionTime;
+  String? _transactionStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    _cartItems = widget.cartItems;
+    _totalPrice = widget.totalPrice;
+    _paymentMethod = widget.paymentMethod;
+    _tableName = widget.tableName;
+    _transactionTime = widget.transactionTime;
+    _transactionStatus = widget.transactionStatus;
+    _fetchOrderDetailWithRetry();
+  }
+
+  String get _cleanOrderCode {
+    final raw = widget.orderNumber.trim();
+    return raw.startsWith('#') ? raw.substring(1).trim() : raw;
+  }
+
+  bool _isPendingStatus(String? status) {
+    final normalized = (status ?? '').trim().toLowerCase();
+    return normalized == 'pending' ||
+        normalized == 'unpaid' ||
+        normalized == 'menunggu';
+  }
+
+  Future<void> _fetchOrderDetailWithRetry() async {
+    final code = _cleanOrderCode;
+    if (code.isEmpty || code == 'ORD-9042') return;
+
+    await _fetchOrderDetail(code);
+
+    for (int attempt = 0; attempt < 2; attempt++) {
+      if (!mounted || !_isPendingStatus(_transactionStatus)) return;
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (!mounted) return;
+      await _fetchOrderDetail(code);
+    }
+  }
+
+  Future<void> _fetchOrderDetail(String code) async {
+    try {
+      final uri = Uri.parse(
+        '${ApiConfig.kedaiOrdersUrl}/${Uri.encodeComponent(code)}',
+      );
+      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200 || !mounted) return;
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return;
+
+      final rawData = decoded['data'];
+      final Map<String, dynamic> data = rawData is Map<String, dynamic>
+          ? rawData
+          : (rawData is Map ? Map<String, dynamic>.from(rawData) : decoded);
+
+      final rawPayStatus =
+          (data['transaction_status'] ?? data['payment_status'] ?? '')
+              .toString()
+              .trim()
+              .toLowerCase();
+
+      String? resolvedStatus;
+      if (rawPayStatus == 'unpaid') {
+        resolvedStatus = 'pending';
+      } else if (rawPayStatus.isNotEmpty) {
+        resolvedStatus = rawPayStatus;
+      }
+
+      final serverPaymentMethod =
+          (data['payment_method'] ?? '').toString().trim();
+      final serverTotalPrice =
+          int.tryParse((data['total_price'] ?? '').toString());
+      final serverTable = (data['table_number'] ?? '').toString().trim();
+      final serverItems = data['items'];
+
+      List<CartItem>? parsedItems;
+      if (widget.cartItems.isEmpty &&
+          serverItems is List &&
+          serverItems.isNotEmpty) {
+        parsedItems = serverItems.whereType<Map>().map((item) {
+          final map = Map<String, dynamic>.from(item);
+          return CartItem(
+            name: (map['name'] ?? map['title'] ?? 'Pesanan').toString(),
+            price: int.tryParse((map['price'] ?? 0).toString()) ?? 0,
+            quantity:
+                int.tryParse((map['qty'] ?? map['quantity'] ?? 1).toString()) ??
+                    1,
+          );
+        }).toList();
+      }
+
+      if (!mounted) return;
+      setState(() {
+        if (resolvedStatus != null) {
+          _transactionStatus = resolvedStatus;
+        }
+        if (serverPaymentMethod.isNotEmpty &&
+            !(serverPaymentMethod.toLowerCase() == 'kasir' &&
+                _paymentMethod.toLowerCase().contains('kasir'))) {
+          _paymentMethod = serverPaymentMethod;
+        }
+        if (serverTotalPrice != null && serverTotalPrice > 0) {
+          _totalPrice = serverTotalPrice;
+        }
+        if (serverTable.isNotEmpty &&
+            (_tableName.isEmpty ||
+                _tableName == '-' ||
+                _tableName == 'Meja No. 04 (Dine-In)')) {
+          _tableName = serverTable;
+        }
+        if (parsedItems != null && parsedItems.isNotEmpty) {
+          _cartItems = parsedItems;
+        }
+      });
+    } catch (_) {
+      // Tetap gunakan data state saat ini bila request gagal
+    }
+  }
+
   bool get _isKedaiOrder =>
-      tableName.toLowerCase().contains('meja') ||
-      tableName.toLowerCase().contains('dine-in') ||
-      orderNumber.startsWith('ORD-') ||
-      orderNumber.startsWith('#ORD-') ||
-      orderNumber.startsWith('RBR-KEDAI');
+      _tableName.toLowerCase().contains('meja') ||
+      _tableName.toLowerCase().contains('dine-in') ||
+      widget.orderNumber.startsWith('ORD-') ||
+      widget.orderNumber.startsWith('#ORD-') ||
+      widget.orderNumber.startsWith('RBR-KEDAI');
 
   int get _effectiveTotal {
-    if (totalPrice != null) return totalPrice!;
-    if (cartItems.isNotEmpty) {
-      return cartItems.fold(0, (sum, item) => sum + item.totalPrice);
+    if (_totalPrice != null) return _totalPrice!;
+    if (_cartItems.isNotEmpty) {
+      return _cartItems.fold(0, (sum, item) => sum + item.totalPrice);
     }
     return 35000;
   }
@@ -53,8 +186,8 @@ class StrukPembayaranView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveItems = cartItems.isNotEmpty
-        ? cartItems
+    final effectiveItems = _cartItems.isNotEmpty
+        ? _cartItems
         : const [
             CartItem(name: 'Kopi Susu Creamy', price: 18000, quantity: 1),
             CartItem(name: 'Americano Signature', price: 17000, quantity: 1),
@@ -154,7 +287,7 @@ class StrukPembayaranView extends StatelessWidget {
                                     color: AppColors.textMuted),
                               ),
                               Text(
-                                orderNumber,
+                                widget.orderNumber,
                                 style: GoogleFonts.plusJakartaSans(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
@@ -165,18 +298,21 @@ class StrukPembayaranView extends StatelessWidget {
                           const Divider(color: AppColors.border, height: 20),
                           _buildDetailRow('Status Transaksi', _statusBadgeText()),
                           _buildDetailRow('Waktu Transaksi',
-                              transactionTime ?? '28 SEP 2026 • 18:30 WIB'),
-                          _buildDetailRow('Metode Pembayaran', paymentMethod),
-                          if (vaNumber != null && vaNumber!.isNotEmpty)
-                            _buildDetailRow('Nomor Virtual Account', vaNumber!),
-                          if (billerCode != null &&
-                              billerCode!.isNotEmpty &&
-                              billKey != null &&
-                              billKey!.isNotEmpty) ...[
-                            _buildDetailRow('Kode Biller (Mandiri)', billerCode!),
-                            _buildDetailRow('Kode Tagihan', billKey!),
+                              _transactionTime ?? '28 SEP 2026 • 18:30 WIB'),
+                          _buildDetailRow('Metode Pembayaran', _paymentMethod),
+                          if (widget.vaNumber != null &&
+                              widget.vaNumber!.isNotEmpty)
+                            _buildDetailRow(
+                                'Nomor Virtual Account', widget.vaNumber!),
+                          if (widget.billerCode != null &&
+                              widget.billerCode!.isNotEmpty &&
+                              widget.billKey != null &&
+                              widget.billKey!.isNotEmpty) ...[
+                            _buildDetailRow(
+                                'Kode Biller (Mandiri)', widget.billerCode!),
+                            _buildDetailRow('Kode Tagihan', widget.billKey!),
                           ],
-                          _buildDetailRow('Nomor Meja', tableName),
+                          _buildDetailRow('Nomor Meja', _tableName),
                           const Divider(color: AppColors.border, height: 20),
 
                           Text('Rincian Pesanan', style: GoogleFonts.plusJakartaSans(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textMain)),
@@ -247,14 +383,16 @@ class StrukPembayaranView extends StatelessWidget {
   }
 
   String _statusBadgeText() {
-    final status = (transactionStatus ?? 'settlement').toLowerCase().trim();
+    final status = (_transactionStatus ?? 'settlement').toLowerCase().trim();
     switch (status) {
       case 'settlement':
       case 'paid':
+      case 'capture':
+      case 'lunas':
       case 'selesai':
         return 'LUNAS (SETTLEMENT)';
       case 'pending':
-        return 'MENUNGGU PEMBAYARAN';
+        return 'MENUNGGU';
       case 'expire':
       case 'expired':
         return 'KEDALUWARSA';
@@ -267,7 +405,7 @@ class StrukPembayaranView extends StatelessWidget {
   }
 
   Widget _buildHeaderStatus() {
-    final status = (transactionStatus ?? 'settlement').toLowerCase().trim();
+    final status = (_transactionStatus ?? 'settlement').toLowerCase().trim();
     final bool isExpired = status == 'expire' || status == 'expired';
     final bool isPending = status == 'pending';
 

@@ -7,23 +7,27 @@ class ApiConfig {
   /// Jika BACKEND_URL diisi pada mobile-app-rbr/.env, nilai itu dipakai.
   /// Contoh HP fisik: http://192.168.1.10:5000/api
   static String get baseUrl {
+    String resolved = 'http://localhost:5000/api';
     try {
       final configured = dotenv.env['BACKEND_URL']?.trim();
       if (configured != null && configured.isNotEmpty) {
-        return configured.replaceFirst(RegExp(r'/$'), '');
+        resolved = configured.replaceFirst(RegExp(r'/$'), '');
       }
     } catch (_) {}
 
-    if (kIsWeb) {
-      return 'http://localhost:5000/api';
-    } else {
+    if (!kIsWeb) {
       try {
         if (Platform.isAndroid) {
-          return 'http://10.0.2.2:5000/api';
+          final uri = Uri.tryParse(resolved);
+          if (uri != null &&
+              (uri.host == 'localhost' || uri.host == '127.0.0.1')) {
+            return uri.replace(host: '10.0.2.2').toString();
+          }
         }
       } catch (_) {}
-      return 'http://localhost:5000/api';
     }
+
+    return resolved;
   }
 
   /// Server origin tanpa suffix /api (misal: http://localhost:5000)
