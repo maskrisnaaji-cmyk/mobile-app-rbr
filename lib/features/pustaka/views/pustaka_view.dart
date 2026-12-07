@@ -167,10 +167,6 @@ class _PustakaViewState extends State<PustakaView> {
                     ),
                     Row(
                       children: [
-                        IconButton(
-                          onPressed: () => _searchFocusNode.requestFocus(),
-                          icon: const Icon(Icons.search, color: AppColors.textMain),
-                        ),
                         ListenableBuilder(
                           listenable: NotificationViewModel.instance,
                           builder: (context, _) {

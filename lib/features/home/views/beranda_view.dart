@@ -3,6 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_app/core/di/injection.dart';
 import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/core/theme/colors.dart';
+import 'package:mobile_app/features/agenda/models/event_model.dart';
+import 'package:mobile_app/features/agenda/repositories/agenda_repository.dart';
+import 'package:mobile_app/features/booking_payment/views/booking_checkout_view.dart';
 import 'package:mobile_app/features/home/models/home_model.dart';
 import 'package:mobile_app/features/home/viewmodels/home_viewmodel.dart';
 import 'package:mobile_app/features/notification/viewmodels/notification_viewmodel.dart';
@@ -35,6 +38,7 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
   final FocusNode _searchFocusNode = FocusNode();
   final PageController _bannerController = PageController();
   int _currentBannerIndex = 0;
+  EventModel? _upcomingEvent;
 
   @override
   void initState() {
@@ -42,6 +46,7 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _viewModel = widget.viewModel ?? AppInjection.createHomeViewModel();
     _notificationViewModel.fetchNotifications();
+    _loadUpcomingEvent();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final activeEmail = UserSession.instance.userEmail.trim().toLowerCase();
@@ -58,6 +63,41 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _notificationViewModel.fetchNotifications();
+      _loadUpcomingEvent();
+    }
+  }
+
+  Future<void> _loadUpcomingEvent() async {
+    try {
+      final events = await AgendaRepositoryImpl().getEvents();
+      final activeEvents = events.where((event) {
+        final st = event.status.toLowerCase();
+        return !st.contains('menunggu') &&
+            st != 'pending' &&
+            st != 'ditolak';
+      }).toList();
+      final candidates = activeEvents.isNotEmpty ? activeEvents : events;
+      if (candidates.isEmpty) return;
+
+      candidates.sort((a, b) {
+        if (a.dateTime != null && b.dateTime != null) {
+          return a.dateTime!.compareTo(b.dateTime!);
+        }
+        if (a.dateTime != null) return -1;
+        if (b.dateTime != null) return 1;
+        return 0;
+      });
+
+      final available = candidates.where((e) => !e.isSoldOut).toList();
+      final selected = available.isNotEmpty ? available.first : candidates.first;
+
+      if (mounted) {
+        setState(() {
+          _upcomingEvent = selected;
+        });
+      }
+    } catch (_) {
+      // Abaikan error jaringan agar Beranda tetap menampilkan fallback agenda
     }
   }
 
@@ -1053,11 +1093,35 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
   }
 
   Widget _buildUpcomingAgendaCard(HomeUpcomingAgenda? agenda) {
-    final day = agenda?.day ?? 'SEN';
-    final date = agenda?.date ?? '12';
-    final month = agenda?.month ?? 'SEP';
-    final timeLocation = agenda?.timeLocation ?? '19.00 WIB - Pendopo Utama';
-    final title = agenda?.title ?? 'Malam Akustik & Puisi Nusantara';
+    const dayNames = ['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'MIN'];
+    const monthNames = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MEI',
+      'JUN',
+      'JUL',
+      'AGU',
+      'SEP',
+      'OKT',
+      'NOV',
+      'DES',
+    ];
+
+    final event = _upcomingEvent;
+    final dt = event?.dateTime;
+    final day = dt != null ? dayNames[dt.weekday - 1] : (agenda?.day ?? 'SEN');
+    final date = dt != null
+        ? dt.day.toString().padLeft(2, '0')
+        : (agenda?.date ?? '12');
+    final month =
+        dt != null ? monthNames[dt.month - 1] : (agenda?.month ?? 'SEP');
+    final timeLocation = event != null
+        ? '${event.time} - ${event.location}'
+        : (agenda?.timeLocation ?? '19.00 WIB - Pendopo Utama');
+    final title =
+        event?.title ?? (agenda?.title ?? 'Malam Akustik & Puisi Nusantara');
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1131,7 +1195,55 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
             ),
           ),
           ElevatedButton(
-            onPressed: () => widget.onNavigateTab?.call(3),
+            onPressed: () async {
+              var targetEvent = _upcomingEvent;
+              if (targetEvent == null) {
+                await _loadUpcomingEvent();
+                targetEvent = _upcomingEvent;
+              }
+              if (!mounted) return;
+              if (targetEvent != null) {
+                final selectedEvent = targetEvent;
+                final int? eventId = selectedEvent.id is int
+                    ? selectedEvent.id as int
+                    : int.tryParse(selectedEvent.id?.toString() ?? '');
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => BookingCheckoutView(
+                      eventId: eventId,
+                      eventTitle: selectedEvent.title,
+                      category: selectedEvent.category,
+                      time: selectedEvent.time,
+                      location: selectedEvent.location,
+                      basePrice: selectedEvent.formattedPrice,
+                      eventImage: selectedEvent.image,
+                      eventImageFallback: selectedEvent.imageFallback,
+                    ),
+                  ),
+                );
+                if (mounted) {
+                  _loadUpcomingEvent();
+                }
+              } else {
+                final parts = timeLocation.split(' - ');
+                final parsedTime =
+                    parts.isNotEmpty ? parts.first.trim() : timeLocation;
+                final parsedLocation = parts.length > 1
+                    ? parts.sublist(1).join(' - ').trim()
+                    : 'Pendopo Utama';
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => BookingCheckoutView(
+                      eventTitle: title,
+                      time: parsedTime,
+                      location: parsedLocation,
+                    ),
+                  ),
+                );
+              }
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF58131B),
               foregroundColor: Colors.white,
@@ -1142,7 +1254,7 @@ class _BerandaViewState extends State<BerandaView> with WidgetsBindingObserver {
               ),
             ),
             child: Text(
-              'Reservasi',
+              'Beli Tiket',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,

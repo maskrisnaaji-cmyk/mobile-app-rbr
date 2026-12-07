@@ -418,13 +418,6 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                           ),
                           Row(
                             children: [
-                              IconButton(
-                                icon: const Icon(Icons.search_rounded,
-                                    color: AppColors.darkText),
-                                tooltip: 'Cari menu',
-                                onPressed: () =>
-                                    _searchFocusNode.requestFocus(),
-                              ),
                               ListenableBuilder(
                                 listenable: NotificationViewModel.instance,
                                 builder: (context, _) {

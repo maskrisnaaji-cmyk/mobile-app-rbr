@@ -18,7 +18,6 @@ class AgendaView extends StatefulWidget {
 
 class _AgendaViewState extends State<AgendaView> {
   late final AgendaViewModel _viewModel;
-  bool _isSearchOpen = false;
   final TextEditingController _searchController = TextEditingController();
 
   static const List<String> _monthNames = [
@@ -139,26 +138,6 @@ class _AgendaViewState extends State<AgendaView> {
                     Row(
                       children: [
                         IconButton(
-                          onPressed: () {
-                            setState(() {
-                              _isSearchOpen = !_isSearchOpen;
-                              if (!_isSearchOpen) {
-                                _searchController.clear();
-                                _viewModel.clearSearch();
-                              }
-                            });
-                          },
-                          tooltip: _isSearchOpen
-                              ? 'Tutup pencarian'
-                              : 'Cari acara / workshop',
-                          icon: Icon(
-                            _isSearchOpen
-                                ? Icons.close_rounded
-                                : Icons.search_rounded,
-                            color: AppColors.textMain,
-                          ),
-                        ),
-                        IconButton(
                           onPressed: _viewModel.fetchEvents,
                           tooltip: 'Muat ulang data',
                           icon: const Icon(
@@ -191,7 +170,61 @@ class _AgendaViewState extends State<AgendaView> {
                     color: AppColors.textMain,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+
+                // Search Bar
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: _viewModel.updateSearch,
+                    onChanged: _viewModel.updateSearch,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      color: AppColors.textMain,
+                    ),
+                    decoration: InputDecoration(
+                      icon: const Icon(
+                        Icons.search,
+                        color: AppColors.textMuted,
+                        size: 20,
+                      ),
+                      hintText: 'Cari judul agenda, lokasi, atau kategori...',
+                      hintStyle: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        color: AppColors.textMuted,
+                      ),
+                      border: InputBorder.none,
+                      suffixIcon: (_viewModel.searchQuery.isNotEmpty ||
+                              _searchController.text.isNotEmpty)
+                          ? IconButton(
+                              icon: const Icon(
+                                Icons.close,
+                                color: AppColors.textMuted,
+                                size: 18,
+                              ),
+                              splashRadius: 18,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: () {
+                                _searchController.clear();
+                                _viewModel.clearSearch();
+                              },
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
 
                 // ── FITUR FILTER BULAN MODERN (RINGKAS & MENARIK) ──
                 Container(
