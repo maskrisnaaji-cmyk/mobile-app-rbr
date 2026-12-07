@@ -1211,20 +1211,26 @@ class _BookDetailViewState extends State<BookDetailView> {
                   trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF8B2B1B)),
                   onTap: () async {
                     Navigator.pop(modalCtx);
-                    var raw = digitalUrl!.trim().replaceAll('\\', '/');
-                    if (!raw.startsWith('http://') &&
-                        !raw.startsWith('https://') &&
-                        !raw.startsWith('/')) {
-                      if (!raw.startsWith('uploads/')) {
-                        raw = '/uploads/efaksimili/$raw';
-                      }
-                    }
-                    final resolved = ApiConfig.resolveUrl(raw);
+                    final pdfViewerUrl =
+                        ApiConfig.buildPdfViewerUrl(digitalUrl!);
                     String finalUrl;
-                    try {
-                      finalUrl = Uri.encodeFull(Uri.decodeFull(resolved));
-                    } catch (_) {
-                      finalUrl = Uri.encodeFull(resolved);
+                    if (pdfViewerUrl != null) {
+                      finalUrl = pdfViewerUrl;
+                    } else {
+                      var raw = digitalUrl.trim().replaceAll('\\', '/');
+                      if (!raw.startsWith('http://') &&
+                          !raw.startsWith('https://') &&
+                          !raw.startsWith('/')) {
+                        if (!raw.startsWith('uploads/')) {
+                          raw = '/uploads/efaksimili/$raw';
+                        }
+                      }
+                      final resolved = ApiConfig.resolveUrl(raw);
+                      try {
+                        finalUrl = Uri.encodeFull(Uri.decodeFull(resolved));
+                      } catch (_) {
+                        finalUrl = Uri.encodeFull(resolved);
+                      }
                     }
                     try {
                       final uri = Uri.parse(finalUrl);

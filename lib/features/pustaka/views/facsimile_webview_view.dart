@@ -88,52 +88,12 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
   }
 
   String? _extractRelativeUploadsPdfPath(String rawUrl) {
-    var trimmed = rawUrl.trim().replaceAll('\\', '/');
-    if (trimmed.isEmpty) return null;
-
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      final uri = Uri.tryParse(trimmed);
-      if (uri == null) return null;
-      final configuredHost = Uri.tryParse(ApiConfig.serverOrigin)?.host;
-      final isLocalBackend = uri.host == 'localhost' ||
-          uri.host == '127.0.0.1' ||
-          uri.host == '10.0.2.2' ||
-          (configuredHost != null && uri.host == configuredHost);
-      if (!isLocalBackend) return null;
-
-      String decodedPath = uri.path;
-      try {
-        decodedPath = Uri.decodeFull(uri.path);
-      } catch (_) {}
-
-      if (decodedPath.startsWith('/uploads/') &&
-          decodedPath.toLowerCase().endsWith('.pdf')) {
-        return decodedPath;
-      }
-      return null;
-    }
-
-    String decoded = trimmed;
-    try {
-      decoded = Uri.decodeFull(trimmed);
-    } catch (_) {}
-
-    if (decoded.startsWith('uploads/')) {
-      decoded = '/$decoded';
-    } else if (!decoded.startsWith('/')) {
-      decoded = '/uploads/efaksimili/$decoded';
-    }
-
-    if (decoded.startsWith('/uploads/') &&
-        decoded.toLowerCase().endsWith('.pdf')) {
-      return decoded;
-    }
-    return null;
+    return ApiConfig.extractPdfViewerFileParam(rawUrl);
   }
 
-  String _buildPdfViewerUrl(String relativePath) {
+  String _buildPdfViewerUrl(String fileParam) {
     final baseUrl = ApiConfig.serverOrigin;
-    return '$baseUrl/view-pdf?file=${Uri.encodeComponent(relativePath)}';
+    return '$baseUrl/view-pdf?file=${Uri.encodeComponent(fileParam)}';
   }
 
   String _resolvePlatformPdfUrl(String rawUrl) {

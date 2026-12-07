@@ -7,6 +7,14 @@ class ApiConfig {
   /// Jika BACKEND_URL diisi pada mobile-app-rbr/.env, nilai itu dipakai.
   /// Contoh HP fisik: http://192.168.1.10:5000/api
   static String get baseUrl {
+    const String apiEnv = String.fromEnvironment('API_URL');
+    if (apiEnv.isNotEmpty) {
+      final clean = apiEnv.trim().replaceAll(RegExp(r'/+$'), '');
+      if (clean.isNotEmpty) {
+        return clean.endsWith('/api') ? clean : '$clean/api';
+      }
+    }
+
     String resolved = 'http://localhost:5000/api';
     try {
       if (dotenv.isInitialized) {
@@ -56,6 +64,71 @@ class ApiConfig {
     }
     final clean = normalized.startsWith('/') ? normalized : '/$normalized';
     return '$serverOrigin$clean';
+  }
+
+  /// Alias untuk resolusi URL media (gambar & PDF)
+  static String resolveMediaUrl(String? path) => resolveUrl(path);
+
+  /// Mengekstrak parameter `?file=` yang valid untuk endpoint `/view-pdf`
+  /// (mendukung path lokal `/uploads/...` maupun URL penuh Vercel Blob `https://...blob.vercel-storage.com/...`).
+  static String? extractPdfViewerFileParam(String? rawUrl) {
+    if (rawUrl == null) return null;
+    final trimmed = rawUrl.trim().replaceAll('\\', '/');
+    if (trimmed.isEmpty) return null;
+
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      final uri = Uri.tryParse(trimmed);
+      if (uri == null) return null;
+
+      final isVercelBlob = uri.scheme == 'https' &&
+          (uri.host == 'blob.vercel-storage.com' ||
+              uri.host.endsWith('.blob.vercel-storage.com'));
+      if (isVercelBlob && uri.path.toLowerCase().endsWith('.pdf')) {
+        return trimmed;
+      }
+
+      final configuredHost = Uri.tryParse(serverOrigin)?.host;
+      final isBackendHost = uri.host == 'localhost' ||
+          uri.host == '127.0.0.1' ||
+          uri.host == '10.0.2.2' ||
+          (configuredHost != null && uri.host == configuredHost);
+      if (!isBackendHost) return null;
+
+      String decodedPath = uri.path;
+      try {
+        decodedPath = Uri.decodeFull(uri.path);
+      } catch (_) {}
+
+      if (decodedPath.startsWith('/uploads/') &&
+          decodedPath.toLowerCase().endsWith('.pdf')) {
+        return decodedPath;
+      }
+      return null;
+    }
+
+    String decoded = trimmed;
+    try {
+      decoded = Uri.decodeFull(trimmed);
+    } catch (_) {}
+
+    if (decoded.startsWith('uploads/')) {
+      decoded = '/$decoded';
+    } else if (!decoded.startsWith('/')) {
+      decoded = '/uploads/efaksimili/$decoded';
+    }
+
+    if (decoded.startsWith('/uploads/') &&
+        decoded.toLowerCase().endsWith('.pdf')) {
+      return decoded;
+    }
+    return null;
+  }
+
+  /// Membentuk URL viewer PDF (`/view-pdf?file=...`) jika sumber adalah `/uploads/...` atau Vercel Blob PDF.
+  static String? buildPdfViewerUrl(String? rawUrl) {
+    final fileParam = extractPdfViewerFileParam(rawUrl);
+    if (fileParam == null) return null;
+    return '$serverOrigin/view-pdf?file=${Uri.encodeComponent(fileParam)}';
   }
 
   /// Google OAuth Client ID dibaca secara dinamis dari file .env (dotenv.env['GOOGLE_CLIENT_ID'])
