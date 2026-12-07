@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/theme/colors.dart';
 import 'package:mobile_app/core/widgets/mobile_frame.dart';
 
@@ -86,6 +87,73 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
     _timeoutTimer = null;
   }
 
+  String? _extractRelativeUploadsPdfPath(String rawUrl) {
+    var trimmed = rawUrl.trim().replaceAll('\\', '/');
+    if (trimmed.isEmpty) return null;
+
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      final uri = Uri.tryParse(trimmed);
+      if (uri == null) return null;
+      final configuredHost = Uri.tryParse(ApiConfig.serverOrigin)?.host;
+      final isLocalBackend = uri.host == 'localhost' ||
+          uri.host == '127.0.0.1' ||
+          uri.host == '10.0.2.2' ||
+          (configuredHost != null && uri.host == configuredHost);
+      if (!isLocalBackend) return null;
+
+      String decodedPath = uri.path;
+      try {
+        decodedPath = Uri.decodeFull(uri.path);
+      } catch (_) {}
+
+      if (decodedPath.startsWith('/uploads/') &&
+          decodedPath.toLowerCase().endsWith('.pdf')) {
+        return decodedPath;
+      }
+      return null;
+    }
+
+    String decoded = trimmed;
+    try {
+      decoded = Uri.decodeFull(trimmed);
+    } catch (_) {}
+
+    if (decoded.startsWith('uploads/')) {
+      decoded = '/$decoded';
+    } else if (!decoded.startsWith('/')) {
+      decoded = '/uploads/efaksimili/$decoded';
+    }
+
+    if (decoded.startsWith('/uploads/') &&
+        decoded.toLowerCase().endsWith('.pdf')) {
+      return decoded;
+    }
+    return null;
+  }
+
+  String _buildPdfViewerUrl(String relativePath) {
+    final baseUrl = ApiConfig.serverOrigin;
+    return '$baseUrl/view-pdf?file=${Uri.encodeComponent(relativePath)}';
+  }
+
+  String _resolvePlatformPdfUrl(String rawUrl) {
+    var trimmed = rawUrl.trim().replaceAll('\\', '/');
+    if (trimmed.isEmpty) return '';
+    if (!trimmed.startsWith('http://') &&
+        !trimmed.startsWith('https://') &&
+        !trimmed.startsWith('/')) {
+      if (!trimmed.startsWith('uploads/')) {
+        trimmed = '/uploads/efaksimili/$trimmed';
+      }
+    }
+    final resolved = ApiConfig.resolveUrl(trimmed);
+    try {
+      return Uri.encodeFull(Uri.decodeFull(resolved));
+    } catch (_) {
+      return Uri.encodeFull(resolved);
+    }
+  }
+
   String _normalizeUrl(String rawUrl) {
     final trimmed = rawUrl.trim();
     if (trimmed.contains('drive.google.com')) {
@@ -94,7 +162,7 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
         '/preview',
       );
     }
-    return trimmed;
+    return _resolvePlatformPdfUrl(trimmed);
   }
 
   void _initWebView() {
@@ -138,8 +206,10 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
                     _isTakingTooLong = false;
                   });
                   _cancelTimers();
-                  // Injeksi otomatis pengaturan tampilan buku fisik
-                  _applyBookModeStyles();
+                  // Injeksi otomatis pengaturan tampilan buku fisik untuk situs flipbook eksternal
+                  if (!url.contains('/view-pdf')) {
+                    _applyBookModeStyles();
+                  }
                 }
               },
               onWebResourceError: (WebResourceError error) {
@@ -168,9 +238,17 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
         androidController.setAllowFileAccess(true);
       }
 
-      String targetUrl = _normalizeUrl(widget.url);
-      if (targetUrl.toLowerCase().endsWith('.pdf') && !targetUrl.contains('docs.google.com/gview')) {
-        targetUrl = 'https://docs.google.com/gview?embedded=true&url=${Uri.encodeComponent(targetUrl)}';
+      final relativePdfPath = _extractRelativeUploadsPdfPath(widget.url);
+      String targetUrl;
+      if (relativePdfPath != null) {
+        targetUrl = _buildPdfViewerUrl(relativePdfPath);
+      } else {
+        targetUrl = _normalizeUrl(widget.url);
+        if (targetUrl.toLowerCase().endsWith('.pdf') &&
+            !targetUrl.contains('docs.google.com/gview')) {
+          targetUrl =
+              'https://docs.google.com/gview?embedded=true&url=${Uri.encodeComponent(targetUrl)}';
+        }
       }
 
       final uri = Uri.tryParse(targetUrl);
@@ -384,12 +462,34 @@ class _FacsimileWebViewViewState extends State<FacsimileWebViewView> {
   }
 
   Future<void> _openExternalFallback() async {
-    final uri = Uri.tryParse(widget.url.trim());
-    if (uri != null && uri.hasScheme) {
-      await launchUrl(
+    final relativePdfPath = _extractRelativeUploadsPdfPath(widget.url);
+    final finalUrl = relativePdfPath != null
+        ? _buildPdfViewerUrl(relativePdfPath)
+        : _resolvePlatformPdfUrl(widget.url);
+    if (finalUrl.isEmpty) return;
+    try {
+      final uri = Uri.parse(finalUrl);
+      final launched = await launchUrl(
         uri,
-        mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+        mode: LaunchMode.externalApplication,
       );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Tidak dapat membuka URL: $finalUrl'),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal membuka dokumen di browser: $e'),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
     }
   }
 

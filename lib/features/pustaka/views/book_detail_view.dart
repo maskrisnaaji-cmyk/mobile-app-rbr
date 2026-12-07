@@ -1211,15 +1211,44 @@ class _BookDetailViewState extends State<BookDetailView> {
                   trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF8B2B1B)),
                   onTap: () async {
                     Navigator.pop(modalCtx);
-                    final uri = Uri.parse(digitalUrl!);
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(uri, mode: LaunchMode.externalApplication);
-                    } else {
+                    var raw = digitalUrl!.trim().replaceAll('\\', '/');
+                    if (!raw.startsWith('http://') &&
+                        !raw.startsWith('https://') &&
+                        !raw.startsWith('/')) {
+                      if (!raw.startsWith('uploads/')) {
+                        raw = '/uploads/efaksimili/$raw';
+                      }
+                    }
+                    final resolved = ApiConfig.resolveUrl(raw);
+                    String finalUrl;
+                    try {
+                      finalUrl = Uri.encodeFull(Uri.decodeFull(resolved));
+                    } catch (_) {
+                      finalUrl = Uri.encodeFull(resolved);
+                    }
+                    try {
+                      final uri = Uri.parse(finalUrl);
+                      final launched = await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      );
+                      if (!launched && mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Tidak dapat membuka URL: $finalUrl',
+                              style: GoogleFonts.plusJakartaSans(fontSize: 12),
+                            ),
+                            backgroundColor: Colors.red.shade700,
+                          ),
+                        );
+                      }
+                    } catch (e) {
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              'Tidak dapat membuka URL: $digitalUrl',
+                              'Gagal membuka PDF di browser: $e',
                               style: GoogleFonts.plusJakartaSans(fontSize: 12),
                             ),
                             backgroundColor: Colors.red.shade700,

@@ -232,6 +232,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                           orderCode: order.orderNumber,
                           paymentMethod: _formatPaymentLabel(order.payment),
                           tableName: order.meja,
+                          transactionTime: order.date,
                           vaNumber: order.vaNumber,
                           billerCode: order.billerCode,
                           billKey: order.billKey,

@@ -158,6 +158,7 @@ class _VaPaymentViewState extends State<VaPaymentView> {
                 StrukPembayaranView(
                   orderNumber: widget.kedaiOrderCode ?? widget.orderNumber,
                   orderCode: widget.kedaiOrderCode,
+                  transactionTime: widget.createdAt?.toIso8601String(),
                   transactionStatus: 'settlement',
                 ),
           ),
@@ -218,6 +219,7 @@ class _VaPaymentViewState extends State<VaPaymentView> {
                 StrukPembayaranView(
                   orderNumber: widget.kedaiOrderCode ?? widget.orderNumber,
                   orderCode: widget.kedaiOrderCode,
+                  transactionTime: widget.createdAt?.toIso8601String(),
                   transactionStatus: 'settlement',
                 ),
           ),

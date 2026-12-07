@@ -53,6 +53,7 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView>
   String? _transactionTime;
   String? _paymentStatus;
   String? _kitchenStatus;
+  bool _isFetchingDetail = false;
   Timer? _syncTimer;
   int _pollAttempts = 0;
 
@@ -65,7 +66,7 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView>
     _paymentMethod = widget.paymentMethod;
     _tableName = widget.tableName;
     _displayOrderNumber = widget.orderNumber;
-    _transactionTime = widget.transactionTime;
+    _transactionTime = _formatTransactionTime(widget.transactionTime);
     _paymentStatus = _normalizePaymentStatus(widget.transactionStatus);
     _fetchOrderDetailWithRetry();
   }
@@ -162,7 +163,62 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView>
     });
   }
 
+  static const List<String> _bulanSingkat = [
+    'JAN',
+    'FEB',
+    'MAR',
+    'APR',
+    'MEI',
+    'JUN',
+    'JUL',
+    'AGU',
+    'SEP',
+    'OKT',
+    'NOV',
+    'DES',
+  ];
+
+  String? _formatTransactionTime(dynamic raw) {
+    if (raw == null) return null;
+    final text = raw.toString().trim();
+    if (text.isEmpty ||
+        text.toLowerCase() == 'null' ||
+        text.toLowerCase() == 'baru saja') {
+      return null;
+    }
+
+    final parsed = DateTime.tryParse(text);
+    if (parsed != null) {
+      final local = parsed.toLocal();
+      final dd = local.day.toString().padLeft(2, '0');
+      final mmm = _bulanSingkat[local.month - 1];
+      final yyyy = local.year.toString();
+      final hh = local.hour.toString().padLeft(2, '0');
+      final mm = local.minute.toString().padLeft(2, '0');
+      return '$dd $mmm $yyyy • $hh:$mm WIB';
+    }
+
+    return text;
+  }
+
+  String? _extractTransactionTimeFromMap(Map<String, dynamic> data) {
+    const candidateKeys = [
+      'created_at',
+      'transaction_time',
+      'paid_at',
+      'updated_at',
+    ];
+    for (final key in candidateKeys) {
+      final formatted = _formatTransactionTime(data[key]);
+      if (formatted != null) return formatted;
+    }
+    return null;
+  }
+
   Future<void> _fetchOrderDetail(String code) async {
+    if (mounted) {
+      setState(() => _isFetchingDetail = true);
+    }
     try {
       final baseUri = Uri.parse(
         '${ApiConfig.kedaiOrdersUrl}/${Uri.encodeComponent(code)}',
@@ -179,6 +235,7 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView>
       String? resolvedPaymentStatus;
       String? resolvedKitchenStatus;
       String? resolvedOrderCode;
+      String? serverTransactionTime;
       String serverPaymentMethod = '';
       int? serverTotalPrice;
       String serverTable = '';
@@ -212,7 +269,13 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView>
               (data['payment_method'] ?? '').toString().trim();
           serverTotalPrice =
               int.tryParse((data['total_price'] ?? '').toString());
+          final serverOrderType =
+              (data['order_type'] ?? '').toString().trim().toUpperCase();
           serverTable = (data['table_number'] ?? '').toString().trim();
+          if (serverTable.isEmpty && serverOrderType == 'TAKE AWAY') {
+            serverTable = 'Take Away';
+          }
+          serverTransactionTime = _extractTransactionTimeFromMap(data);
           final serverItems = data['items'];
 
           if (widget.cartItems.isEmpty &&
@@ -264,11 +327,14 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView>
           if (pm.isNotEmpty) {
             serverPaymentMethod = pm;
           }
+          serverTransactionTime ??=
+              _extractTransactionTimeFromMap(paymentStatusData);
         }
       }
 
       if (!mounted) return;
       setState(() {
+        _isFetchingDetail = false;
         if (resolvedPaymentStatus != null) {
           _paymentStatus = resolvedPaymentStatus;
           if (!_isPendingStatus(resolvedPaymentStatus)) {
@@ -297,11 +363,17 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView>
                 _tableName == 'Meja No. 04 (Dine-In)')) {
           _tableName = serverTable;
         }
+        if (serverTransactionTime != null) {
+          _transactionTime = serverTransactionTime;
+        }
         if (parsedItems != null && parsedItems.isNotEmpty) {
           _cartItems = parsedItems;
         }
       });
     } catch (_) {
+      if (mounted) {
+        setState(() => _isFetchingDetail = false);
+      }
       // Tetap gunakan data state saat ini bila request gagal
     }
   }
@@ -450,8 +522,11 @@ class _StrukPembayaranViewState extends State<StrukPembayaranView>
                           ),
                           const Divider(color: AppColors.border, height: 20),
                           _buildDetailRow('Status Transaksi', _statusBadgeText()),
-                          _buildDetailRow('Waktu Transaksi',
-                              _transactionTime ?? '28 SEP 2026 • 18:30 WIB'),
+                          _buildDetailRow(
+                            'Waktu Transaksi',
+                            _transactionTime ??
+                                (_isFetchingDetail ? 'Memuat...' : '-'),
+                          ),
                           _buildDetailRow('Metode Pembayaran', _paymentMethod),
                           if (widget.vaNumber != null &&
                               widget.vaNumber!.isNotEmpty)

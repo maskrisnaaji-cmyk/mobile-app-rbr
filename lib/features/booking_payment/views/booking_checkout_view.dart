@@ -151,12 +151,14 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
       }
 
       if (userMap != null) {
-        final isVerified = userMap['is_verified'] == 1 ||
-            userMap['is_verified'] == true ||
-            userMap['is_verified'] == '1';
+        final isVerified = UserSession.parseIsVerified(userMap['is_verified']);
         setState(() => _isCurrentUserVerified = isVerified);
       }
     } catch (_) {}
+    final freshVerified = await UserSession.instance.refreshVerificationStatus();
+    if (mounted && _isCurrentUserVerified != freshVerified) {
+      setState(() => _isCurrentUserVerified = freshVerified);
+    }
   }
 
   @override
@@ -999,6 +1001,12 @@ class _BookingCheckoutViewState extends State<BookingCheckoutView> {
   }
 
   Future<void> _showCouponPickerSheet() async {
+    final freshVerified =
+        await UserSession.instance.refreshVerificationStatus();
+    if (!mounted) return;
+    if (_isCurrentUserVerified != freshVerified) {
+      setState(() => _isCurrentUserVerified = freshVerified);
+    }
     final selected = await showModalBottomSheet<CultureCoupon>(
       context: context,
       isScrollControlled: true,

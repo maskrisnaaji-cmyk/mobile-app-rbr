@@ -152,6 +152,7 @@ class _QrisPaymentViewState extends State<QrisPaymentView> {
                 StrukPembayaranView(
                   orderNumber: widget.kedaiOrderCode ?? widget.orderNumber,
                   orderCode: widget.kedaiOrderCode,
+                  transactionTime: widget.createdAt?.toIso8601String(),
                   transactionStatus: 'settlement',
                 ),
           ),
@@ -210,6 +211,7 @@ class _QrisPaymentViewState extends State<QrisPaymentView> {
                 StrukPembayaranView(
                   orderNumber: widget.kedaiOrderCode ?? widget.orderNumber,
                   orderCode: widget.kedaiOrderCode,
+                  transactionTime: widget.createdAt?.toIso8601String(),
                   transactionStatus: 'settlement',
                 ),
           ),

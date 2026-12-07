@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'package:mobile_app/core/config/api_config.dart';
 import 'package:mobile_app/core/utils/session_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,6 +97,104 @@ class UserSession extends ChangeNotifier {
     return result.isNotEmpty ? result : fallback;
   }
 
+  static bool parseIsVerified(dynamic value) {
+    if (value == true || value == 1) return true;
+    final normalized = (value ?? '').toString().trim().toLowerCase();
+    return normalized == '1' ||
+        normalized == 'true' ||
+        normalized == 'verified' ||
+        normalized == 'terverifikasi';
+  }
+
+  /// Sync verification status from backend MySQL and update local cache
+  Future<bool> refreshVerificationStatus() async {
+    if (!_isInitialized) {
+      await init();
+    }
+
+    try {
+      Map<String, dynamic>? fetchedUser;
+      final ts = DateTime.now().millisecondsSinceEpoch.toString();
+
+      if (_token != null && _token!.trim().isNotEmpty) {
+        try {
+          final uri = Uri.parse('${ApiConfig.baseUrl}/users/profile')
+              .replace(queryParameters: {'_ts': ts});
+          final response = await http.get(
+            uri,
+            headers: {'Authorization': 'Bearer $_token'},
+          ).timeout(const Duration(seconds: 4));
+
+          if (response.statusCode == 200) {
+            final decoded = jsonDecode(response.body);
+            if (decoded is Map<String, dynamic>) {
+              fetchedUser = decoded;
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (fetchedUser == null &&
+          (_email.trim().isNotEmpty || _userId != null)) {
+        try {
+          final query = <String, String>{'_ts': ts};
+          if (_email.trim().isNotEmpty) {
+            query['email'] = _email.trim();
+          } else if (_userId != null) {
+            query['userId'] = _userId.toString();
+          }
+          final uri = Uri.parse('${ApiConfig.baseUrl}/users/realtime-profile')
+              .replace(queryParameters: query);
+          final response =
+              await http.get(uri).timeout(const Duration(seconds: 4));
+
+          if (response.statusCode == 200) {
+            final decoded = jsonDecode(response.body);
+            if (decoded is Map<String, dynamic> && decoded['user'] is Map) {
+              fetchedUser = Map<String, dynamic>.from(decoded['user'] as Map);
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (fetchedUser != null) {
+        final rawVerified = fetchedUser.containsKey('is_verified')
+            ? fetchedUser['is_verified']
+            : fetchedUser['verified'];
+        final freshVerified = parseIsVerified(rawVerified);
+
+        if (fetchedUser['id'] != null) {
+          _userId = fetchedUser['id'];
+        }
+        if (fetchedUser['email'] != null &&
+            fetchedUser['email'].toString().trim().isNotEmpty) {
+          _email = fetchedUser['email'].toString().trim();
+        }
+        _isVerified = freshVerified;
+        notifyListeners();
+
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final existingStr = prefs.getString('user');
+          Map<String, dynamic> userMap = {};
+          if (existingStr != null && existingStr.isNotEmpty) {
+            final parsed = jsonDecode(existingStr);
+            if (parsed is Map) {
+              userMap = Map<String, dynamic>.from(parsed);
+            }
+          }
+          if (_userId != null) userMap['id'] = _userId;
+          if (_name.isNotEmpty) userMap['name'] = _name;
+          if (_email.isNotEmpty) userMap['email'] = _email;
+          userMap['is_verified'] = freshVerified ? 1 : 0;
+          await prefs.setString('user', jsonEncode(userMap));
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    return _isVerified;
+  }
+
   /// Load session data asynchronously from SharedPreferences and FlutterSecureStorage
   Future<void> init() async {
     try {
@@ -141,9 +241,7 @@ class UserSession extends ChangeNotifier {
               resolvedUserId = userMap['id'];
             }
             if (userMap['is_verified'] != null) {
-              resolvedIsVerified = userMap['is_verified'] == 1 ||
-                  userMap['is_verified'] == true ||
-                  userMap['is_verified'] == '1';
+              resolvedIsVerified = parseIsVerified(userMap['is_verified']);
             }
             if ((resolvedName == null || resolvedName.trim().isEmpty) &&
                 userMap['name'] != null) {
@@ -229,9 +327,7 @@ class UserSession extends ChangeNotifier {
     if (rawUser != null) {
       if (rawUser['id'] != null) _userId = rawUser['id'];
       if (rawUser['is_verified'] != null) {
-        _isVerified = rawUser['is_verified'] == 1 ||
-            rawUser['is_verified'] == true ||
-            rawUser['is_verified'] == '1';
+        _isVerified = parseIsVerified(rawUser['is_verified']);
       }
     }
     _isLoggedIn = true;

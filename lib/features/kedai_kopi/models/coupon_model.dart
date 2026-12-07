@@ -40,23 +40,31 @@ class CultureCoupon {
     return scope == 'kedai';
   }
 
-  /// Kupon khusus Agenda / Tiket (applicable_to == 'agenda' atau theme mengandung 'maroon'/'agenda')
+  /// Kupon khusus Agenda / Tiket (applicable_to == 'agenda'/'event'/'tiket' atau theme mengandung 'maroon'/'agenda')
   bool get isForAgenda {
     final scope = applicableTo.toLowerCase();
     final t = theme.toLowerCase();
-    if (scope == 'all' || scope.isEmpty) {
+    if (scope == 'all' || scope == 'semua' || scope.isEmpty) {
       // Jika scope 'all', cek tema sebagai tanda agenda
       return t.contains('maroon') || t.contains('agenda');
     }
-    return scope == 'agenda' || scope == 'ticket';
+    return const {'agenda', 'event', 'tiket', 'ticket'}.contains(scope);
   }
 
   bool isApplicableTo(String orderType) {
     final scope = applicableTo.toLowerCase();
-    final normalized = orderType.toLowerCase() == 'ticket'
+    final normalized = const {'ticket', 'tiket', 'event', 'agenda'}
+            .contains(orderType.toLowerCase())
         ? 'agenda'
         : orderType.toLowerCase();
-    return scope == 'all' || scope.isEmpty || scope == normalized;
+    final normalizedScope = const {'ticket', 'tiket', 'event', 'agenda'}
+            .contains(scope)
+        ? 'agenda'
+        : scope;
+    return normalizedScope == 'all' ||
+        normalizedScope == 'semua' ||
+        normalizedScope.isEmpty ||
+        normalizedScope == normalized;
   }
 
   bool get isPercent =>
@@ -175,18 +183,22 @@ class CultureCoupon {
           : orderType.toLowerCase();
       if (normalized == 'agenda') {
         // Tampilkan hanya kupon yang berlaku untuk agenda
-        // (scope 'all' dengan tema maroon/agenda juga diterima)
+        // (scope 'all'/'semua' dengan tema maroon/agenda juga diterima)
         return all.where((c) {
           final scope = c.applicableTo.toLowerCase();
-          if (scope == 'all' || scope.isEmpty) return c.isForAgenda;
-          return scope == 'agenda' || scope == 'ticket';
+          if (scope == 'all' || scope == 'semua' || scope.isEmpty) {
+            return c.isForAgenda;
+          }
+          return const {'agenda', 'event', 'tiket', 'ticket'}.contains(scope);
         }).toList();
       } else if (normalized == 'kedai') {
         // Tampilkan hanya kupon yang berlaku untuk kedai
-        // (scope 'all' dengan tema amber/kedai juga diterima)
+        // (scope 'all'/'semua' dengan tema amber/kedai juga diterima)
         return all.where((c) {
           final scope = c.applicableTo.toLowerCase();
-          if (scope == 'all' || scope.isEmpty) return c.isForKedai;
+          if (scope == 'all' || scope == 'semua' || scope.isEmpty) {
+            return c.isForKedai;
+          }
           return scope == 'kedai';
         }).toList();
       }

@@ -413,9 +413,9 @@ class BookingCheckoutViewModel extends ChangeNotifier {
     }
 
     final scope = found.applicableTo.toLowerCase();
-    final validForAgenda = scope == 'all' || scope.isEmpty
+    final validForAgenda = scope == 'all' || scope == 'semua' || scope.isEmpty
         ? found.isForAgenda
-        : scope == 'agenda' || scope == 'ticket';
+        : const {'agenda', 'event', 'tiket', 'ticket'}.contains(scope);
     if (!validForAgenda) {
       return 'Kupon "$normalized" hanya berlaku untuk Kedai Kopi, bukan Tiket Agenda.';
     }

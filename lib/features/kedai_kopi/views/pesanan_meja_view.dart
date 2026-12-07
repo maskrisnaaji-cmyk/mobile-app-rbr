@@ -56,12 +56,14 @@ class _PesananMejaViewState extends State<PesananMejaView> {
       final userJson = prefs.getString('user');
       if (userJson != null && mounted) {
         final userMap = jsonDecode(userJson) as Map<String, dynamic>;
-        final isVerified = userMap['is_verified'] == 1 ||
-            userMap['is_verified'] == true ||
-            userMap['is_verified'] == '1';
+        final isVerified = UserSession.parseIsVerified(userMap['is_verified']);
         setState(() => _isCurrentUserVerified = isVerified);
       }
     } catch (_) {}
+    final freshVerified = await UserSession.instance.refreshVerificationStatus();
+    if (mounted && _isCurrentUserVerified != freshVerified) {
+      setState(() => _isCurrentUserVerified = freshVerified);
+    }
   }
 
   List<CartItem> get _effectiveCartItems {
@@ -538,6 +540,12 @@ class _PesananMejaViewState extends State<PesananMejaView> {
   }
 
   Future<void> _showCouponPicker() async {
+    final freshVerified =
+        await UserSession.instance.refreshVerificationStatus();
+    if (!mounted) return;
+    if (_isCurrentUserVerified != freshVerified) {
+      setState(() => _isCurrentUserVerified = freshVerified);
+    }
     final selected = await showModalBottomSheet<CultureCoupon>(
       context: context,
       isScrollControlled: true,
@@ -1048,6 +1056,14 @@ class _PesananMejaViewState extends State<PesananMejaView> {
               return;
             }
 
+            final createdOrderData = createdOrder['data'];
+            final orderCreatedAt = (createdOrderData is Map
+                    ? (createdOrderData['created_at'] ??
+                        createdOrderData['transaction_time'])
+                    : createdOrder['created_at'])
+                ?.toString() ??
+                chargeResult?['created_at']?.toString();
+
             final finalOrderId =
                 (chargeResult?['order_id'] ?? cleanOrder).toString();
             final nextStrukView = StrukPembayaranView(
@@ -1058,6 +1074,7 @@ class _PesananMejaViewState extends State<PesananMejaView> {
               subtotal: _subtotal,
               totalPrice: total,
               paymentMethod: strukPaymentMethod,
+              transactionTime: orderCreatedAt,
               transactionStatus: 'settlement',
             );
 
@@ -1083,6 +1100,7 @@ class _PesananMejaViewState extends State<PesananMejaView> {
                           actualPaymentMethod.isNotEmpty)
                       ? actualPaymentMethod
                       : strukPaymentMethod,
+                  transactionTime: orderCreatedAt,
                   transactionStatus: 'settlement',
                 );
                 Navigator.push(
@@ -1226,6 +1244,11 @@ class _PesananMejaViewState extends State<PesananMejaView> {
               (actualCashOrderCode != null && actualCashOrderCode.isNotEmpty)
                   ? actualCashOrderCode
                   : orderNo;
+          final cashOrderCreatedAt = (createdOrderData is Map
+                  ? (createdOrderData['created_at'] ??
+                      createdOrderData['transaction_time'])
+                  : createdOrder['created_at'])
+              ?.toString();
 
           Navigator.push(
             context,
@@ -1238,6 +1261,7 @@ class _PesananMejaViewState extends State<PesananMejaView> {
                 subtotal: _subtotal,
                 totalPrice: total,
                 paymentMethod: strukPaymentMethod,
+                transactionTime: cashOrderCreatedAt,
                 transactionStatus: 'pending',
               ),
             ),
