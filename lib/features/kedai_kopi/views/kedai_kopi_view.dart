@@ -387,31 +387,32 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                     // Header Top Bar
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 12),
+                          horizontal: 16, vertical: 12),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
+                                width: 32,
+                                height: 32,
+                                decoration: const BoxDecoration(
                                   color: AppColors.maroon,
-                                  borderRadius: BorderRadius.circular(12),
+                                  shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
                                   Icons.storefront_rounded,
                                   color: Colors.white,
-                                  size: 20,
+                                  size: 18,
                                 ),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 8),
                               Text(
                                 'Kedai Kopi',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 20,
+                                style: GoogleFonts.lora(
+                                  fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.darkText,
+                                  color: AppColors.textMain,
                                 ),
                               ),
                             ],
@@ -428,8 +429,8 @@ class _KedaiKopiViewState extends State<KedaiKopiView> {
                                     children: [
                                       IconButton(
                                         icon: const Icon(
-                                            Icons.notifications_none_rounded,
-                                            color: AppColors.darkText),
+                                            Icons.notifications_none,
+                                            color: AppColors.textMain),
                                         onPressed: () async {
                                           await Navigator.push(
                                             context,
