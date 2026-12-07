@@ -15,7 +15,7 @@ class ApiConfig {
       }
     }
 
-    String resolved = 'http://localhost:5000/api';
+    String resolved = 'https://backend-rbr-rho.vercel.app/api';
     try {
       if (dotenv.isInitialized) {
         final configured = dotenv.env['BACKEND_URL']?.trim();
