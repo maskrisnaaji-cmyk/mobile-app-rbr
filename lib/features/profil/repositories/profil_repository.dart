@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 import 'package:mobile_app/core/config/api_config.dart';
+import 'package:mobile_app/core/services/api_logger.dart';
 import 'package:mobile_app/core/services/user_session.dart';
 import 'package:mobile_app/features/profil/models/profil_model.dart';
 
@@ -36,12 +38,12 @@ class ProfilRepositoryImpl implements ProfilRepository {
     }
 
     final firebaseUser = FirebaseAuth.instance.currentUser;
-    final activeEmail = (firebaseUser?.email?.trim().isNotEmpty == true)
-        ? firebaseUser!.email!.trim()
-        : session.email.trim();
-    final activeName = (firebaseUser?.displayName?.trim().isNotEmpty == true)
-        ? firebaseUser!.displayName!.trim()
-        : session.name.trim();
+    final activeEmail = session.email.trim().isNotEmpty
+        ? session.email.trim()
+        : (firebaseUser?.email?.trim() ?? '');
+    final activeName = session.name.trim().isNotEmpty
+        ? session.name.trim()
+        : (firebaseUser?.displayName?.trim() ?? '');
     final activeUserId = session.userId?.toString().trim() ?? '';
 
     try {
@@ -149,9 +151,90 @@ class ProfilRepositoryImpl implements ProfilRepository {
     String? email,
     String? photoUrl,
   }) async {
+    final session = UserSession.instance;
+    if (!session.isInitialized) {
+      await session.init();
+    }
+
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) {
+      throw Exception('Nama lengkap tidak boleh kosong.');
+    }
+
+    final firebaseUser = FirebaseAuth.instance.currentUser;
+    final currentEmail = session.email.trim().isNotEmpty
+        ? session.email.trim()
+        : (firebaseUser?.email?.trim() ?? '');
+    final targetEmail =
+        (email != null && email.trim().isNotEmpty) ? email.trim() : currentEmail;
+
+    String resolvedName = trimmedName;
+    String? resolvedEmail = targetEmail.isNotEmpty ? targetEmail : null;
+
+    final token = session.token?.trim();
+    final payload = <String, dynamic>{
+      'name': trimmedName,
+      if (targetEmail.isNotEmpty) 'email': targetEmail,
+      if (currentEmail.isNotEmpty) 'currentEmail': currentEmail,
+      if (session.userId != null) 'userId': session.userId,
+    };
+
+    final uri = Uri.parse(ApiConfig.userProfileUrl);
+    final headers = {
+      'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+    final bodyStr = jsonEncode(payload);
+
+    debugPrint('[EditProfil] Request: PUT $uri');
+    ApiLogger.logRequest('PUT', uri, headers: headers, body: bodyStr);
+
+    final response = await http
+        .put(
+          uri,
+          headers: headers,
+          body: bodyStr,
+        )
+        .timeout(const Duration(seconds: 8));
+
+    ApiLogger.logResponse(response.statusCode, uri, body: response.body);
+
+    Map<String, dynamic>? body;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        body = decoded;
+      }
+    } catch (_) {}
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        body?['message']?.toString() ?? 'Gagal memperbarui profil di server.',
+      );
+    }
+
+    final userData = body?['user'];
+    if (userData is Map) {
+      final serverName = userData['name']?.toString().trim();
+      final serverEmail = userData['email']?.toString().trim();
+      if (serverName != null && serverName.isNotEmpty) {
+        resolvedName = serverName;
+      }
+      if (serverEmail != null && serverEmail.isNotEmpty) {
+        resolvedEmail = serverEmail;
+      }
+    }
+
+    if (firebaseUser != null &&
+        firebaseUser.displayName?.trim() != resolvedName) {
+      try {
+        await firebaseUser.updateDisplayName(resolvedName);
+      } catch (_) {}
+    }
+
     await UserSession.instance.updateUser(
-      name: name,
-      email: email,
+      name: resolvedName,
+      email: resolvedEmail,
       photoUrl: photoUrl,
     );
   }

@@ -205,22 +205,39 @@ class _ProfilViewState extends State<ProfilView> {
                 onPressed: () async {
                   final newName = nameCtrl.text.trim();
                   final newEmail = emailCtrl.text.trim();
-                  if (newName.isNotEmpty) {
-                    await _viewModel.updateProfile(
-                      name: newName,
-                      email: newEmail.isNotEmpty ? newEmail : null,
+                  if (newName.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Nama lengkap tidak boleh kosong.',
+                          style: GoogleFonts.plusJakartaSans(fontSize: 12),
+                        ),
+                        backgroundColor: Colors.red.shade700,
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
                     );
+                    return;
                   }
+                  final success = await _viewModel.updateProfile(
+                    name: newName,
+                    email: newEmail.isNotEmpty ? newEmail : null,
+                  );
                   if (!ctx.mounted) return;
                   Navigator.pop(ctx);
                   if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        'Profil berhasil diperbarui!',
+                        success
+                            ? 'Profil berhasil diperbarui!'
+                            : (_viewModel.errorMessage ??
+                                'Gagal memperbarui profil.'),
                         style: GoogleFonts.plusJakartaSans(fontSize: 12),
                       ),
-                      backgroundColor: AppColors.maroon,
+                      backgroundColor:
+                          success ? AppColors.maroon : Colors.red.shade700,
                       behavior: SnackBarBehavior.floating,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),

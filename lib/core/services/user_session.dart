@@ -166,6 +166,11 @@ class UserSession extends ChangeNotifier {
         if (fetchedUser['id'] != null) {
           _userId = fetchedUser['id'];
         }
+        final fetchedName = fetchedUser['name']?.toString().trim() ?? '';
+        if (fetchedName.isNotEmpty) {
+          _name = fetchedName;
+          _initials = parseInitials(fetchedName);
+        }
         if (fetchedUser['email'] != null &&
             fetchedUser['email'].toString().trim().isNotEmpty) {
           _email = fetchedUser['email'].toString().trim();

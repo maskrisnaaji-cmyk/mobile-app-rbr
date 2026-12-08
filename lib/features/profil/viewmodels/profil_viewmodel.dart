@@ -199,6 +199,7 @@ class ProfilViewModel extends ChangeNotifier {
     String? photoUrl,
   }) async {
     _isLoading = true;
+    _errorMessage = null;
     notifyListeners();
 
     try {
@@ -207,10 +208,25 @@ class ProfilViewModel extends ChangeNotifier {
         email: email,
         photoUrl: photoUrl,
       );
+      final updatedName = UserSession.instance.userName.trim().isNotEmpty
+          ? UserSession.instance.userName.trim()
+          : name.trim();
+      final updatedEmail = UserSession.instance.email.trim().isNotEmpty
+          ? UserSession.instance.email.trim()
+          : (email?.trim() ?? _profile?.email ?? '');
+      if (_profile != null) {
+        _profile = _profile!.copyWith(
+          name: updatedName,
+          email: updatedEmail,
+          initials: UserSession.parseInitials(updatedName),
+          photoUrl: photoUrl ?? _profile!.photoUrl,
+        );
+        notifyListeners();
+      }
       _profile = await repository.getUserProfile();
       return true;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
       return false;
     } finally {
       _isLoading = false;

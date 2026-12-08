@@ -177,4 +177,5 @@ class ApiConfig {
       '$baseUrl/notifications/$id/read';
   static String get notificationsSimulateUrl =>
       '$baseUrl/notifications/simulate';
+  static String get userProfileUrl => '$baseUrl/users/profile';
 }
